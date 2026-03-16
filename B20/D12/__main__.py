@@ -191,12 +191,22 @@ def maybe_enable_backdoor_access():
 def maybe_measure_install_footprints():
     if not args.measure_install_footprints:
         return []
-    raise NotImplementedError('need to deal with importlib.resources stuff here!')
     return [
-        '--customize-hook=upload doc/debian-12-app-reviews.csv /tmp/app-reviews.csv',
-        '--customize-hook=chroot $1 python3 < debian-12-install-footprint.py',
-        '--customize-hook=download /var/log/install-footprint.csv'
-        f'    doc/debian-12-install-footprint.{template}.csv',
+        # This tells host's apt to download /Contents files in the guest.
+        # The host's apt-file can then search them.
+        # This is much tidier than --include=apt-file!
+        '--aptopt=/etc/apt/apt.conf.d/50apt-file.conf',
+        # Tell host's apt to download /Translation-en files in the guest.
+        # This is only needed for is_boring().
+        # https://bugs.debian.org/1131026
+        # https://gitlab.mister-muffin.de/josch/mmdebstrap/src/tag/1.5.7/mmdebstrap#L3147
+        '--aptopt=Acquire::Languages "en"',
+        # Copy the script in (files/) and run it (hooks/).
+        *do_stuff('measure-install-footprints'),  # copy the script in and run it
+        # f'--customize-hook=env -u LANGUAGE -u LC_ALL LANG=en_AU.UTF-8 APT_CONFIG=$MMDEBSTRAP_APT_CONFIG python3 {templates_path}/measure-install-footprints.py $1',
+        # Hook scripts can't write directly outside the build root, so
+        # we need a separate manual customize-hook here to copy the file back out.
+        f'--customize-hook=download /measurements.db ./measurements-{template}.db',
         '--customize-hook=false "Do not continue building after measuring install footprints."']
 
 
