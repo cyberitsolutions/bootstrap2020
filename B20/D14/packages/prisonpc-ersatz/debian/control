@@ -1,3 +1,4 @@
+# -*-fill-column: 132-*-
 Source: prisonpc-ersatz
 Section: metapackages
 Priority: optional
@@ -57,6 +58,10 @@ Description: work around https://bugs.debian.org/1000353
  In Debian 11, logsave is a separate .deb.
  As logsave is harmless, we do not nerf it.
 
+# FIXME: logrotate/forky can use systemd-sysv instead of cron, but...
+#        $ apt install init logrotate # installs BOTH systemd-sysv AND cron
+#        $ apt install init logrotate cron- anacron- systemd-cron- bcron- cronie- # works, yuk
+#        $ apt install init logrotate systemd-sysv # works, yuk
 Package: prisonpc-ersatz-logrotate
 Depends: ${misc:Depends},
 Provides:  logrotate
@@ -117,7 +122,7 @@ Description: appease udisks2
 
 Package: prisonpc-ersatz-dictionaries-common
 Depends: ${misc:Depends}
-Provides:  dictionaries-common (= 1.29.5),
+Provides:  dictionaries-common (= 1.31.4),
 Replaces:  dictionaries-common,
 Conflicts: dictionaries-common,
 # These things really DO need dictionaries-common, so
@@ -183,6 +188,8 @@ Conflicts:
 # See -everyone stanza's comments re NNNNN-udev-audit.py.
  qemu-guest-agent,
  spice-vdagent,
+# staff need sound-juicer → gstreamer1.0-plugins-good → libdv4 (libdv4t64)
+ libdv4,
 
 Package: prisonpc-bad-package-conflicts-everyone
 Depends:
@@ -193,753 +200,480 @@ Depends:
  prisonpc-ersatz-kio (= ${binary:Version}),
  prisonpc-ersatz-parted (= ${binary:Version}),
  prisonpc-ersatz-dictionaries-common (= ${binary:Version}),
+Architecture: all
+Description: conflict with CANTHAPPEN packages
+ Some packages should NEVER be installed (e.g. terminal emulators).
+ Sometimes updates cause apt to start installing such a package.
+ When this happens, the build should abort, so a human can investigate.
+ .
+ Note that this is different from a prisonpc-ersatz-* package.
+ Ersatz packages are where we HAVE DECIDED the best option is to lie to apt.
+ This package is for things where we HAVEN'T DECIDED yet.
+ .
+ One easy way to test for this is to ask for task-xfce-desktop, which
+ should fail due to a conflict relating to X terminal emulators.
+ .
+ Most bad packages can be banned for everyone (this package).
+ A few things inmates MUST NOT have, but staff MUST have.
+ That is done in prisonpc-bad-package-conflicts-inmates.
 Conflicts:
+# NOTE: apt_preferences(5) can block src:X; deb Conflicts cannot.
+#       deb Conflicts can block all provides of a virtual package; apt_preferences(5) cannot.
+#       Therefore we block e.g. src:gnupg2 in apt preferences, and
+#       we block e.g. cron-daemon (provided by cron|bcron|cronie|systemd-cron) here.
+#
+# UPDATE: doing as much as possible in apt_preferences(5) had problems:
+#          • EVERY apt query, even things like "apt show mg", took ~10s.
+#            This substantially slowed down the build, because
+#            even though mmdebstrap installs everything in one run,
+#            we do lots of things like is-marble-rebuild-needed.
+#          • error messages on conflicts often give the too cause – but not always.
+#          • it was possible to install negatively-pinned packages in certain edge cases.
+#         Therefore I'm going back to doing a "pre-compiled" list in here, but
+#         I will script it more, so that e.g. "all shells except bash and dash"
+#         will be just a one-liner you re-run to get the exact output to paste in.
+#         The obvious downsides to doing it in here are:
+#          • you cannot easily comment out a single entry for an ad-hoc run
+#          • you cannot block src:foo (unless you manually expand it out in a script).
+#            e.g. we write the output of "apt list ?source-package(foo)" here,
+#            it blocks libfoo-1 by name, but then backports gets libfoo-2.
+#            apt_preferences would automatically block it without needing a manual update.
+#            This is RELATIVELY rare though.
+#            (A notable exception is linux-source-N.M &c which churn a lot, and
+#            have no Provides virtual package to conflict on here.)
+#
+## Metapackages – can NEVER block these via apt_preferences(5)
+## ===========================================================
+# Manually selected packages
+ ssh-askpass, dhcpd, editor, cron-daemon, httpd, httpd-cgi, httpd-wsgi, irc, ircd, automaken, c-shell,
 ## Inmates MUST NOT have unnecessary crypto
 ## ========================================
-# ?source-package(^gnupg2$), except for
-#   gpgv (apt needs it), &
-#   gpg  (handled by prisonpc-ersatz-gpg).
-# $ aptitude search -F ' %p,' '?source-package(^gnupg2$) ?not(?name(^gpgv?$))'
- dirmngr,
- gnupg,
- gnupg-agent,
- gnupg-l10n,
- gnupg-utils,
- gnupg2,
- gpg-agent,
- gpg-wks-client,
- gpg-wks-server,
- gpgconf,
- gpgsm,
- gpgv-static,
- gpgv-win32,
- gpgv2,
- scdaemon,
-# $ aptitude search -F ' %p,' '?source-package(^gnupg1$)'
- gnupg1,
- gnupg1-l10n,
- gpgv1,
-# pinentry-gnome3 &c provide GUI password prompts, mostly for gpg
- pinentry,
-# askpass-gnome &c provide GUI password prompts, mostly for ssh
- ssh-askpass,
-# GNOME password manager is not needed.
-# FIXME: gvfs-libs needs libgcr-base-3-1 and libgck-1-0 so we can't Conflicts (only Provides).
-# FIXME: libgnutls30 needs libp11-kit0 so we can't Conflicts (only Provides).
- gcr, gir1.2-gck-1, gir1.2-gcr-3, libgcr-ui-3-1,
- gnome-keyring, libpam-gnome-keyring, gnome-keyring-pkcs11,
- seahorse, caja-seahorse, seahorse-nautilus,
- libcryptui0a, gir1.2-cryptui-0.0, seahorse-daemon,
- libp11-3, p11-kit, p11-kit-modules, libpam-p11,
- gnome-keysign,
- libpam-gnome-keyring,
- pidgin-gnome-keyring,
-# KDE password manager is not needed.
- libkf5wallet-bin, libkf5wallet5,
- kwalletcli,
- libkf5wallet-data, libkwalletbackend5-5,
- libpam-kwallet-common, libpam-kwallet5,
- signon-kwallet-extension,
- kwalletmanager, remmina-plugin-kwallet,
-# zip/bullseye only supports weak encryption, but
-# later versions might adopt strong encryption.
-# https://en.wikipedia.org/wiki/ZIP_(file_format)#Encryption
-# NOTE: libreoffice also supports ODF/OOXML encryption.
-# UPDATE 2021: .rar and .7z also support AES.
-# libarchive (bsdtar) can DEFINITELY created strongly encrypted zip files.
-# We can't remove libarchive itself without upsetting vlc (everyone) and gvfs-backends (staff).
-# UPDATE: p7zip* became 7zip* in Debian 13.
- 7zip,
- 7zip-full,
- 7zip-rar,
- 7zip-standalone,
- p7zip,
- p7zip-full,
- p7zip-rar,
- unrar,
- unrar-nonfree,
- zip,
- libarchive-tools,
+# Notes:
+#  • apt → sqv (not gpgv) nowadays
+#  • sqv → src:nettle
+#  • libreoffice-core → libgpgme → gpg (or gpg-from-sq).
+#    Worked around by our prisonpc-ersatz-gpg.
+#  • Provides: pinentry always comes from src:pinentry, but
+#    Provides: ssh-askpass is spread over multiple src: packages.
+#    Therefore prisonpc-ersatz can block the latter better than we can.
+#    Neither actually provide crypto, just GUI helpers.
+#    ssh-askpass-gnome is src:openssh; staff need parts of src:openssh.
+#  • src:gcr4 et al are Gnome password manager.
+#    gvfs → gvfs-libs → libgcr4 (src:gcr4)
+#    chromium → libcups → libgnutls → libp11-kit0 (src:p11-kit)
+#    gvfs, msmtp → libsecret (src:libsecret)
+#  • src:kf6-kwallet et al are KDE password manager.
+#  • src:qca2 is some Qt5/6 crypto thing.
+#  • zip/7zip/rar formats support AES (strong crypto).
+#    https://en.wikipedia.org/wiki/ZIP_(file_format)#Encryption
+#    Deny the ones we can.
+#    As at Debian 11, src:zip DOES NOT support AES.
+#    libarchive (bsdtar) DOES support AES.
+#    vlc-plugin-base & gvfs-backends → libarchive
+#  • libreoffice CANNOT do zip-level AES on .docx/.odt/&c, but
+#    libreoffice CAN do docx/odt level encryption inside the zip.
+#    We nerf that elsewhere, in libreoffice XML config.
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*gnupg.*$) ?not(?name(^gpg$))' | fmt -w132"
+ dirmngr, gnupg, gnupg-agent, gnupg-l10n, gnupg-pkcs11-scd, gnupg-pkcs11-scd-proxy, gnupg-utils, gnupg1, gnupg1-l10n, gnupg2,
+ gpg-agent, gpg-from-sq, gpg-sq, gpg-wks-client, gpg-wks-server, gpgconf, gpgsm, gpgv, gpgv-from-sq, gpgv-sq, gpgv-static,
+ gpgv-win32, gpgv1, libgnupg-interface-perl, libgnupg-perl, libmail-gnupg-perl, php-gnupg, php8.4-gnupg, python3-gnupg,
+ scdaemon, sequoia-chameleon-gnupg, tpm2daemon,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*sequoia.*$) ?not(?name(^sqv$))' | fmt -w132"
+ gpg-from-sq, gpg-sq, gpgv-from-sq, gpgv-sq, librpm-sequoia-1, libsequoia-octopus-librnp, python3-pysequoia,
+ sequoia-chameleon-gnupg, sequoia-git, sequoia-keystore-server, sq, sqop, sqopv,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*nettle.*$) ?not(?reverse-depends(^sqv$))' | fmt -w132"
+ libghc-nettle-doc, libghc-nettle-prof, nettle-bin,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?or(?source-package(^.*askpass.*$), ?source-package(^.*pinentry.*$), ?name(^.*askpass.*$))' | fmt -w132"
+ ksshaskpass, lxqt-openssh-askpass, lxqt-openssh-askpass-l10n, pinentry-curses, pinentry-doc, pinentry-fltk, pinentry-gnome3,
+ pinentry-qt, pinentry-tty, pinentry-x2go, r-cran-askpass, ssh-askpass, ssh-askpass-gnome,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*kwallet.*$)' | fmt -w132"
+ kwallet6, kwalletcli, kwalletmanager, libkf5wallet-bin, libkf5wallet-data, libkf5wallet-doc, libkf5wallet5, libkf6wallet-data,
+ libkf6wallet-doc, libkf6wallet6, libkf6walletbackend6, libpam-kwallet-common, libpam-kwallet5, signon-kwallet-extension,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^gcr.*$) ?not(?reverse-depends(^gvfs-libs$)) ?not(?reverse-depends(?reverse-depends(^gvfs-libs$)))' | fmt -w132"
+ gcr, gcr4, gcr4-tests, gir1.2-gck-1, gir1.2-gck-2, gir1.2-gcr-3, gir1.2-gcr-4, libgck-1-0, libgck-1-doc, libgck-2-doc,
+ libgcr-3-doc, libgcr-4-doc, libgcr-base-3-1, libgcr-ui-3-1,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*p11.*$) ?not(?reverse-depends(^libgnutls.*$))' | fmt -w132"
+ libengine-pkcs11-openssl, libp11-3t64, libpam-p11, p11-kit, p11-kit-doc, p11-kit-modules, r-cran-cpp11,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?or(?source-package(^seahorse$), ?source-package(^gnome-keyring$), ?source-package(^gnome-keysign$))' | fmt -w132"
+ gnome-keyring, gnome-keyring-pkcs11, gnome-keysign, libpam-gnome-keyring, seahorse,
+# Note: perl Provides: libcompress-raw-bzip2-perl so we cannot conflict it here, or we block all of perl (and then indirectly kdoctool5s → sgml-data → perl, which we need for chromium-not-yelp)
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*zip.*$) ?not(?essential) ?not(?reverse-depends(^dpkg$)) ?not(?name(libcompress-raw-bzip2-perl))' | fmt -w132"
+ 7zip, 7zip-rar, 7zip-standalone, bzip2, bzip2-doc, bzip3, cl-zip, clzip, fcrackzip, fpzip-utils, haskell-zip-stream-utils,
+ haskell-zip-utils, jzip, lbzip2, libandroid-zipflinger-java, libarchive-zip-perl, libbzip3-1, libcgi-compress-gzip-perl,
+ libcompress-bzip2-perl, libdictzip-java, libfast-zip-clojure, libfast-zip-visit-clojure, libfpzip1, libghc-hslua-module-zip-doc,
+ libghc-hslua-module-zip-prof, libghc-text-zipper-doc, libghc-text-zipper-prof, libghc-zip-archive-doc, libghc-zip-archive-prof,
+ libghc-zip-doc, libghc-zip-prof, libghc-zip-stream-doc, libghc-zip-stream-prof, libjbzip2-java, liblaszip-api8,
+ liblaszip8, libminizip-ng4t64, libperlio-gzip-perl, libqatzip3, libquazip-doc, libquazip1-qt5-1t64, libquazip1-qt5-doc,
+ libquazip1-qt6-1t64, libquazip1-qt6-doc, libquazip5-1t64, libwww-mechanize-gzip-perl, libzip-ocaml, libzip4j-java,
+ libzip5, libzipios++-doc, libzipios++0v5, libzzip-0-13t64, lrzip, lunzip, lzip, lziprecover, node-express-static-gzip,
+ node-extract-zip, node-gzip-size, node-jszip, node-jszip-utils, node-openpgp-seek-bzip, node-unbzip2-stream, pbzip2, pdlzip,
+ plzip, python-pyzipper-doc, python3-aiozipkin, python3-biomaj3-zipkin, python3-indexed-gzip, python3-laszip, python3-py-zipkin,
+ python3-pyzipper, python3-remotezip, python3-reprounzip, python3-reprozip, python3-zipfile-zstd, python3-zipp, python3-zipstream,
+ python3-zipstream-ng, qatzip, r-cran-zip, reprounzip, reprozip, ruby-zip, ruby-zip-zip, rzip, seek-bzip, unzip, wzip, xlunzip,
+ xzip, zip, zipcmp, zipmerge, zipper.app, ziproxy, ziptool, zziplib-bin,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*\<rar\>.*$)' | fmt -w132"
+ 7zip-rar, rar,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*unrar.*$)' | fmt -w132"
+ clamav-testfiles-rar, libclamunrar, libclamunrar12, libunrar-headers, libunrar5t64, python3-unrardll, unrar, unrar-free,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^libarchive.*$) ?not(?reverse-depends(^vlc-plugin-base$))' | fmt -w132"
+ libarchive-any-create-perl, libarchive-any-lite-perl, libarchive-any-perl, libarchive-ar-perl, libarchive-cpio-perl,
+ libarchive-extract-perl, libarchive-peek-perl, libarchive-tar-wrapper-perl, libarchive-tools, libarchive-zip-perl,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*secret.*$) ?not(?reverse-depends(^msmtp$)) ?not(?reverse-depends(?reverse-depends(^msmtp$)))' | fmt -w132"
+ gfsecret, gir1.2-secret-1, git-secret, git-secrets, libsecret-tools, python-secretstorage-doc, python3-secretstorage, secrets,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^qca2$)' | fmt -w132"
+ libqca-qt5-2, libqca-qt5-2-plugins, libqca-qt6-2, libqca-qt6-plugins, libqca2-doc, qca-qt5-2-utils, qca-qt6-utils,
 ## Inmates MUST NOT have clandestine comms
 ## =======================================
- bluez,
- avahi-daemon,
-# It's THEORETICALLY possible to use wesnoth<->wesnoth-server and then do in-game chat,
-# which would give the inmate a clandestine comms channel.
- wesnoth-1.14-server,
- wesnoth-1.16-server,
-# We use systemd-networkd.
-# Other network clients shouldn't be there.
-# Inmate might use them to set up custom networking.
- network-manager,
- libnm0,
- libnma0,
- ifupdown,
-## UPDATE: as at Debian 12, systemd-resolvd Provides resolvconf.
-##         It is a stub resolvconf that only understands resolved.
-#          It is harmless, so we must remove resolvconf from here.
-#          Actually, if I say << 252 it'll block resolvconf and openresolv, but
-#          still allow systemd-resolved...
- resolvconf (<< 252.6-1),
- ifupdown2,
- ifupdown-multi,
- mobile-broadband-provider-info,
- modemmanager, usb-modeswitch, comgt, wvdial,
- modem-manager-gui,
- isc-dhcp-client,
- isc-dhcp-server,
- iw,
- iwd,
- wireless-regdb,
- wireless-tools,
- wpasupplicant,
- rfkill,
- iptables-persistent,
- netfilter-persistent,
- pppconfig,
- ppp,
- pppd,
- wpan-tools,
- ahcpd,
- airport-utils,
- atm-tools,
- bootpc,
- bootp,
- bridge-utils,
- comitup,
- connman,
- crda,
- dhcpd5,
- ez-ipupdate,
- faifa,
- hostapd,
- ifrename,
- inetutils-tools,
- macchanger,
- net-tools,
- netplug,
- open-iscsi,
- pppoeconf,
- pptp-linux,
- pptpd,
- rancid,
- rarpd,
- tcputils,
- wakeonlan,
- wavemon,
- whereami,
- wide-dhcpv6-client,
- wide-dhcpv6-server,
- wide-dhcpv6-relay,
- wpagui,
- dhcpy6d,
- wmifinfo,
- xfce4-wavelan-plugin,
- dhcpd,
- xl2tpd,
+# Notes:
+#   • chromium → libcups → libavahi-client & -common (src:avahi)
+#   • pipewire-audio → libspa-0.2-bluetooth → libbluetooth (src:bluez)
+#     FIXME: if we install wireplumber + pipewire-pulse + pipewire-alsa (not pipewire-audio),
+#            I *think* all apps will continue working, and we can avoid the bluetooth dependency.
+#   • It is THEORETICALLY possible to use wesnoth<->wesnoth-server and then do in-game chat,
+#     which would give the inmate a clandestine comms channel.
+#   • We use systemd-networkd.
+#     Other network clients should be absent.
+#     Inmate might use them to set up custom networking.
+#   • nftables → libxtables (src:iptables)
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?or(?source-package(^.*bluetooth.*$), ?source-package(^.*bluez.*$) ?not(?reverse-depends(?reverse-depends(pipewire-audio))))' | fmt -w132"
+ ayatana-indicator-bluetooth, bluetooth, bluez, bluez-alsa-utils, bluez-cups, bluez-firmware, bluez-hcidump,
+ bluez-meshd, bluez-obexd, bluez-source, bluez-test-scripts, bluez-test-tools, bluez-tools, gir1.2-gnomebluetooth-3.0,
+ gnome-bluetooth-3-common, gnome-bluetooth-sendto, go-bluetooth, libasound2-plugin-bluez, libgnome-bluetooth-3.0-13,
+ libgnome-bluetooth-doc, libgnome-bluetooth-ui-3.0-13, libkf5bluezqt-data, libkf5bluezqt-doc, libkf5bluezqt6, libkf6bluezqt-data,
+ libkf6bluezqt-doc, libkf6bluezqt6, libnet-bluetooth-perl, python3-bluetooth-adapters, python3-bluetooth-auto-recovery,
+ python3-bluetooth-data-tools, python3-bluetooth-sensor-state-data, python3-bluez, python3-gardena-bluetooth, python3-habluetooth,
+ python3-home-assistant-bluetooth, qml-module-org-kde-bluezqt, qml6-module-org-kde-bluezqt, ukui-bluetooth,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?or(?source-package(^.*mdns.*$), ?source-package(^.*dnssd.*$), ?source-package(^.*avahi.*)) ?not(?reverse-depends(^libcups[0-9].*)) ?not(?reverse-depends(?reverse-depends(^libcups[0-9].*))) ?not(?reverse-depends(^gvfs-backends$))' | fmt -w132"
+ avahi-autoipd, avahi-daemon, avahi-discover, avahi-dnsconfd, avahi-ui-utils, avahi-utils, gir1.2-avahi-0.6, guile-avahi,
+ libapache2-mod-dnssd, libavahi-compat-libdnssd1, libavahi-core7, libavahi-gobject0, libavahi-ui-gtk3-0, libjmdns-java,
+ libjmdns-java-doc, libkf6dnssd-data, libkf6dnssd-doc, libkf6dnssd6, libmdnsd1t64, libnet-rendezvous-publish-backend-avahi-perl,
+ libnss-mdns, mdns-reflector, mdns-scan, mdnsd, python3-aiohttp-asyncmdnsresolver, python3-avahi,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?name(^wesnoth.*server$)' | fmt -w132"
+ wesnoth-1.18-server,
+# NOTE: we cannot Conflicts: resolvconf, because systemd Provides resolvconf nowadays.
+#       We CAN block the old src:resolvconf in apt_preferences(5).
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(network-manager~|libnma~|ifupdown~|netplan~|modem~|wireless~|broadband~|wvdial~|^iw$~|^iwd$~|modeswitch~|rfkill~|wpa~|ppp~|pptp~|wpan~|linux-atm~|bootp~|netfilter~|bridge-utils~|comitup~|aifa~|inetutils~|macchanger~|net-tools~|iscsi~|rancid~|rarpd~|tcputils~|wakeonlan~|wavemon~|whereami~|wide-dhcpv6~|dhcpy6~|wmifinfo~|wmifs~|wavelan~|xl2tpd)' | fmt -w132"
+ atm-tools, bcrelay, bootp, bootparamd, bootpc, bppphyview, br2684ctl, bridge-utils, comitup, cowpatty, dhcpy6d, eapoltest,
+ faifa, gir1.2-modemmanager-1.0, gir1.2-nm-1.0, gir1.2-nma-1.0, gir1.2-nma4-1.0, gir1.2-urfkill-0.5, gwakeonlan, hostapd,
+ ifupdown, ifupdown-extra, ifupdown-multi, ifupdown-ng, ifupdown-ng-compat, ifupdown2, inetutils-ftp, inetutils-ftpd,
+ inetutils-inetd, inetutils-ping, inetutils-syslogd, inetutils-talk, inetutils-talkd, inetutils-telnet, inetutils-telnetd,
+ inetutils-tools, inetutils-traceroute, iscsiuio, iw, iwd, libatm1t64, libdevice-modem-perl, libfaifa0t64, libiscsi-bin, libiscsi7,
+ libiw30t64, libkf5modemmanagerqt-doc, libkf5modemmanagerqt6, libkf6modemmanagerqt-doc, libkf6modemmanagerqt6, libmm-glib-doc,
+ libmm-glib0, libmodem-vgetty-perl, libmodule-build-pluggable-ppport-perl, libnetfilter-acct1, libnetfilter-conntrack-doc,
+ libnetfilter-conntrack3, libnetfilter-cthelper-doc, libnetfilter-cthelper0, libnetfilter-cttimeout-doc, libnetfilter-cttimeout1,
+ libnetfilter-log-doc, libnetfilter-log1, libnetfilter-queue-doc, libnetfilter-queue1, libnetplan1, libnm0, libnma-common,
+ libnma-doc, libnma-gtk4-0, libnma-headers, libnma0, libnmap-parser-perl, libopeniscsiusr, liburfkill-glib0, liburfkill-glib0-dbg,
+ libwhereami0, macchanger, minimodem, mobile-broadband-provider-info, modem-cmd, modem-manager-gui, modem-manager-gui-help,
+ modemmanager, modemmanager-doc, net-tools, netplan-generator, netplan.io, network-manager, network-manager-applet,
+ network-manager-config-connectivity-debian, network-manager-gnome, network-manager-iodine, network-manager-iodine-gnome,
+ network-manager-iwd, network-manager-l10n, network-manager-l2tp, network-manager-l2tp-gnome, network-manager-openconnect,
+ network-manager-openconnect-gnome, network-manager-openvpn, network-manager-openvpn-gnome, network-manager-ovs,
+ network-manager-pptp, network-manager-pptp-gnome, network-manager-ssh, network-manager-ssh-gnome, network-manager-sstp,
+ network-manager-sstp-gnome, network-manager-strongswan, network-manager-team, network-manager-tui, network-manager-vpnc,
+ network-manager-vpnc-gnome, nm-connection-editor, node-zmodem.js, open-iscsi, planetfilter, ppp, pppconfig, pppoe, pppoeconf,
+ pptp-linux, pptpd, python-libnmap-doc, python3-libnmap, python3-mwparserfromhell, python3-netfilter, python3-netfilterqueue,
+ python3-netplan, python3-phone-modem, python3-wakeonlan, python3-xmodem, r-cran-rcppparallel, r-cran-rcppprogress, rancid,
+ rancid-cgi, rarpd, sl-modem-dkms, tcputils, telnet, telnetd, urfkill, usb-modeswitch, usb-modeswitch-data, wakeonlan,
+ wavemon, whereami, wide-dhcpv6-client, wide-dhcpv6-relay, wide-dhcpv6-server, wireless-regdb, wireless-tools, wmifinfo,
+ wmifs, wmppp.app, wpagui, wpan-tools, wpasupplicant, wvdial, xfce4-wavelan-plugin, xl2tpd,
+# Notes:
+#   • We do not actually know if we need firmware-intel-misc.
+#     We probably do not, but it's only 5MB so we kept it.
+#   • firmware-realtek is likewise
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?or(?description(wi-?fi), ?description(wireless), ?description(supplicant)) ?not(?name(^firmware-intel-misc$)) ?not(?name(^firmware-realtek$))' | fmt -w132" --aptopt='Acquire::Languages "en"'
+ aircrack-ng, alfred, anyremote, anyremote-data, anyremote-doc, ap51-flash, arduino-core-avr, asahi-wifisync, atmel-firmware,
+ awesome-extra, b43-fwcutter, babeld, bettercap, binutils-xtensa-lx106, bottlerocket, broadcom-sta-common, broadcom-sta-dkms,
+ broadcom-sta-source, brother-ql, cairo-dock-wifi-plug-in, calibre, cbm, ceni, cmst, collectd-core, comitup, conky-all, conky-std,
+ connman, connman-gtk, connman-tests, connman-ui, connman-vpn, dhcpcd-base, dhcpcd-gtk, ecdsautils, ezurio-qcacld-2.0-dkms,
+ fccexam, firmware-ath9k-htc, firmware-atheros, firmware-b43-installer, firmware-b43legacy-installer, firmware-brcm80211,
+ firmware-ipw2x00, firmware-iwlwifi, firmware-libertas, firmware-mediatek, firmware-ti-connectivity, firmware-zd1211, ganyremote,
+ gcc-xtensa-lx106, geoclue-stumbler, gir1.2-nm-1.0, gir1.2-urfkill-0.5, gnome-applets, gnome-decoder, gnome-network-displays,
+ gnuradio, gr-limesdr, grub-ipxe, hcxdumptool, horst, hostapd, ipxe, ipxe-qemu, ipxe-qemu-amd64, iw, iwd, iwgtk, kannel,
+ kannel-docs, kannel-extras, kanyremote, kappanhang, libgnuradio-limesdr3.0.2, libiw30t64, liblms7compact0, libnm0, libopenobex2,
+ libqrtr1, liburfkill-glib0, liburfkill-glib0-dbg, libusb3380-0t64, libxtrx0, libxtrxdsp0, libxtrxll0t64, macchanger, mdk3,
+ mdk4, mkchromecast, netctl, netdiscover, network-manager, network-manager-applet, network-manager-gnome, network-manager-iodine,
+ network-manager-iodine-gnome, network-manager-iwd, network-manager-l2tp, network-manager-l2tp-gnome, network-manager-openconnect,
+ network-manager-openconnect-gnome, network-manager-openvpn, network-manager-openvpn-gnome, network-manager-pptp,
+ network-manager-pptp-gnome, network-manager-ssh, network-manager-ssh-gnome, network-manager-sstp, network-manager-sstp-gnome,
+ network-manager-strongswan, network-manager-vpnc, network-manager-vpnc-gnome, nm-connection-editor, ns2, ns2-doc, ns2-examples,
+ opennds, opennds-daemon, opennds-daemon-common, openobex-apps, openvpn, openvpn-auth-oauth2, openvpn3-client, openvpn3-indicator,
+ parprouted, pcmciautils, procmeter3, protection-domain-mapper, python3-aiohttp-asyncmdnsresolver, python3-aiopulse,
+ python3-aiounifi, python3-annotatedyaml, python3-anova-wifi, python3-blebox-uniapi, python3-devialet, python3-devolo-plc-api,
+ python3-dio-chacon-wifi-api, python3-ecobee-api, python3-emulated-roku, python3-enocean, python3-freebox-api, python3-fyta-cli,
+ python3-go2rtc-client, python3-goalzero, python3-goodwe, python3-goslide-api, python3-govee-local-api, python3-habluetooth,
+ python3-homewizard-energy, python3-iometer, python3-iotawattpy, python3-iottycloud, python3-lacrosse-view, python3-laundrify-aio,
+ python3-livisi, python3-logi-circle, python3-meater-python, python3-mido, python3-miio, python3-mill-local, python3-nice-go,
+ python3-powerfox, python3-py-improv-ble-client, python3-pyaehw4a1, python3-pybalboa, python3-pycoolmasternet-async,
+ python3-pydroid-ipcam, python3-pyevilgenius, python3-pyialarm, python3-pypalazzetti, python3-pyprobeplus, python3-pyric,
+ python3-pyschlage, python3-pysmarlaapi, python3-pysmartthings, python3-pyswitchbot, python3-pytraccar, python3-pywws,
+ python3-pyxiaomigateway, python3-radiotherm, python3-regenmaschine, python3-renson-endura-delta, python3-roborock,
+ python3-rokuecp, python3-romy, python3-samsungctl, python3-segno, python3-snapcast, python3-sodapy, python3-songpal,
+ python3-technove, python3-tesla-wall-connector, python3-tilt-pi, python3-yalexs-ble, qrtr-tools, reaver, rfkill, rmtfs,
+ rtl-wmbus, soapysdr-module-xtrx, soapysdr0.8-module-xtrx, solaar, tlp, tlp-rdw, tqftpserv, urfkill, wapua, wavemon, weplab,
+ wifi-qr, wifite, wireless-regdb, wireless-tools, wmbusmeters, wmwave, wpagui, wpan-tools, wpasupplicant, xfce4-goodies,
+ xone-dkms, xosview, xpadneo-dkms, xtrx-dkms, xtrx-fft,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*busybox.*$) ?not(?name(^busybox$))' | fmt -w132"
+ busybox-static, busybox-syslogd, udhcpc, udhcpd,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(^.*iptables.*$) ?not(?reverse-depends(?reverse-depends(^nftables$)))' | fmt -w132"
+ arno-iptables-firewall, ipset-persistent, iptables, iptables-converter, iptables-converter-doc, iptables-persistent, libip4tc2,
+ libip6tc2, libiptables-chainmgr-perl, libiptables-parse-perl, netfilter-persistent, python-iptables-doc, python3-iptables,
 ## Inmates MUST NOT have writable local media (DVD, USB)
 ## =====================================================
-# e2fsprogs is shitlisted because in Debian 9 it was hard to avoid.
-# Upstream changes mean that shouldn't happen again, but it doesn't hurt.
-# UPDATE 2021: e2fsprogs is still needed, by
-#              gvfs→gvfs-daemons→udisks2→libblockdev-fs2→e2fsprogs.
-# UPDATE 2021: shitlist other mkfs.* packages also (apt-file list bin/mkfs.)
-#              Except for
-#                 util-linux --- needed for /bin/mount
-#                 e2fsprogs  --- handled in prisonpc-ersatz-e2fsprogs
-#                 ntfs-3g    --- needed by staff for fuse mount.ntfs-3g
-#                 exfat?     --- not needed now exfat is in-kernel (not fuse)?
-# UPDATE 2023: genisoimage is no longer needed by disc-snitch.py.
-#              Block other ISO mastering things (except libburn4, used by staff).
-# NOTE: staff need ntfs-3g https://alloc.cyber.com.au/task/task.php?taskID=24592
-# NOTE: staff need exfat   https://alloc.cyber.com.au/task/task.php?taskID=32658
- genisoimage, wodim, growisofs, cdrdao,
- android-sdk,
- bcachefs-tools,
- btrfs-progs,
- calamares-settings-mobian,
- cpmtools,
- dosfstools,
- erofs-utils,
- exfatprogs,
- f2fs-tools,
- gfs2-utils,
- hfsprogs,
- jfsutils,
- mtd-utils,
- nilfs-tools,
- ocfs2-tools,
- reiser4progs,
- reiserfsprogs,
- udftools,
- xfsprogs,
-# In theory an inmate could write a userland filesystem with fuse.
-# UPDATE 2021: also list (some) packages that Depends: libfuse2 or libfuse3.
-# Except: gvfs-fuse / ntfs3g / fuse / fuse3 (needed for staff)
-# NOTE: fuse is there because fuse3 Provides: fuse!
-# FIXME: pipewire complains about missing xdg-desktop-port -- do we care? --twb, September 2023
-# $ aptitude search -F ' %p,' '?depends(^libfuse.*$~|^fuse3?$) ?not(?name(^~(gvfs-fuse~|ntfs-3g~|fuse~|fuse3~)$))'
- afflib-tools,
- afuse,
- android-file-transfer,
- apt-cacher-ng,
- archivemount,
- avfs,
- bindfs,
- btfs,
- casync,
- ceph-fuse,
- ceph-osd,
- charliecloud-runtime,
- clamfs,
- compiz-plugins,
- coop-computing-tools,
- cryfs,
- dislocker,
- disorderfs,
- encfs,
- ewf-tools,
- exfat-fuse,
- ffmpegfs,
- flatpak,
- flatpak-tests,
- fosfat,
- fossil,
- freedombox,
- fuse-convmvfs,
- fuse-overlayfs,
- fuse-posixovl,
- fuse-zip,
- fuse2fs,
- fuseext2,
- fusefat,
- fuseiso,
- fuseiso9660,
- gfarm2fs,
- gnome-remote-desktop,
- gnunet-fuse,
- gocryptfs,
- gphotofs,
- grub-common,
- guestmount,
- httpdirfs,
- httpfs2,
- ifuse,
- jmtpfs,
- kdeconnect,
- kio-fuse,
- libbde-utils,
- libfsapfs-utils,
- libfuse-dev,
- libfuse-perl,
- libfuse3-dev,
- libfvde-utils,
- libguestfs0,
- libmono-fuse-cil,
- libnbd-bin,
- libolecf-utils,
- libqcow-utils,
- libregf-utils,
- libsmraw-utils,
- libsquashfuse0,
- libvhdi-utils,
- libvirt-daemon-driver-lxc,
- libvmdk-utils,
- libvshadow-utils,
- libvslvm-utils,
- libwim15,
- loggedfs,
- lxcfs,
- mergerfs,
- mhddfs,
- moosefs-client,
- mp3fs,
- obexfs,
- obexftp,
- open-vm-tools,
- open-vm-tools-desktop,
- openafs-fuse,
- osspd,
- ostree,
- ostree-tests,
- owfs-fuse,
- pike8.0-fuse,
- plptools,
- python3-fuse,
- python3-fusepy,
- python3-llfuse,
- python3-pyfuse3,
- qemu-system-arm,
- qemu-system-common,
- qemu-system-mips,
- qemu-system-misc,
- qemu-system-ppc,
- qemu-system-sparc,
- qemu-system-x86,
- qemu-utils,
- rbd-fuse,
- rdiff-backup-fs,
- ruby-fusefs,
- s3backer,
- s3fs,
- securefs,
- smbnetfs,
- squashfuse,
- sshfs,
- tmfs,
- tup,
- uml-utilities,
- umview-mod-umfuseiso9660,
- unionfs-fuse,
- vmfs-tools,
- vmfs6-tools,
- winregfs,
- wit,
- xdg-desktop-portal,
- xdg-desktop-portal-tests,
- xmount,
- xrdp,
- xrootd-fuse,
- zfs-fuse,
-# Block EVERYTHING doc/NNNNN-udev-audit.py finds creating custom udev rules,
-# except for a small set of things we actually want (e.g. udev & udisks2).
-#
-# Allow list:
-#
-#   util-linux-extra    --- for everything (we don't need the udev hwclock part though)
-#   systemd             --- for everything
-#   udev                --- for everything
-#   udisks2             --- for DVD drive
-#   upower              --- for case power button (eventually)
-#   xserver-xorg-core   --- for video
-#   pipewire-bin        --- for audio (Debian 12+)
-#   nfs-common          --- for mounting /home in Debian 12+; see https://bugs.debian.org/1024082
-#   libinput-bin        --- for keyboard and mouse
-#   ir-keytable         --- for infrared TV remote control
-#   libmtp-common	--- DO NOT WANT, but needs to be nerfed as vlc & gvfs Depends on it via libmtp9
-#   libwacom-common     --- DO NOT WANT, but xserver-xorg-input-libinput Depends on it (harmless, though)
-#   dmsetup             --- DO NOT WANT, but NFSv4 client Depends on it
-#   libgphoto2-6        --- DO NOT WANT, but gvfs-backends Depends on it (staff-only, for sftp:// in thunar)
-#   e2fsprogs           --- DO NOT WANT, but already handled as prisonpc-ersatz-e2fsprogs
-#   qemu-guest-agent    --- needed for staff VM-ized desktops, blocked in prisonpc-bad-package-conflicts-inmates
-#   spice-vdagent       --- needed for staff VM-ized desktops, blocked in prisonpc-bad-package-conflicts-inmates
-#
- 0xffff,
- air-quality-sensor,
- alsa-firmware-loaders,
- alsa-utils,
- amazon-ec2-net-utils,
- amazon-ec2-utils,
- android-sdk-platform-tools-common,
- antpm,
- aoetools,
- argyll,
- autorandr,
- avarice,
- avrdude,
- awesfx,
- battery-stats,
- bcache-tools,
- beep,
- bilibop-rules,
- bilibop-udev,
- bluez,
- boinc-client,
- bolt,
- bottlerocket,
- bridge-utils,
- brightness-udev,
- btrfs-progs,
- bumblebee,
- casync,
- ceph-common,
- ceph-osd,
- ckb-next,
- cloud-init,
- colord,
- concordance-common,
- console-setup-linux,
- dahdi,
- dahdi-linux,
- daxctl,
- ddcutil,
- dfu-util,
- digimend-dkms,
- direwolf,
- dlm-controld,
- dmraid,
- dmrconfig,
- docker.io,
- dolphin-emu,
- drbd-utils,
- driverctl,
- eegdev-plugins-free,
- eg25-manager,
- ekeyd,
- elogind,
- feedbackd,
- flashrom,
- fpga-icestorm,
- fwupd,
- g15daemon,
- g810-led,
- galileo,
- galileo-daemon,
- garmin-forerunner-tools,
- gcpegg,
- gdm3,
- gfs2-utils,
- gnome-settings-daemon-common,
- gobi-loader,
- goldencheetah,
- google-android-platform-tools-installer,
- gpsd,
- gr-funcube,
- guestfsd,
- hdmi2usb-udev,
- hdparm,
- heimdall-flash,
- hylafax-server,
- hyperv-daemons,
- i2c-tools,
- ifplugd,
- ifrename,
- ifupdown,
- iio-sensor-proxy,
- indi-armadillo-platypus,
- indi-dsi,
- indi-ffmv,
- indi-gphoto,
- indi-nightscape,
- indi-orion-ssg3,
- indi-sx,
- infnoise,
- input-remapper-daemon,
- inputattach,
- ipheth-utils,
- ipp-usb,
- isight-firmware-tools,
- joystick,
- kdump-tools,
- kinect-audio-setup,
- knxd,
- kodi-peripheral-xarcade,
- kpartx,
- laptop-mode-tools,
- lcdproc,
- ledger-wallets-udev,
- libacsccid1,
- libairspy0,
- libairspyhf1,
- libam7xxx0.1,
- libapogee3,
- libasedrive-usb,
- libasi,
- libbladerf2,
- libbmusb6,
- libccid,
- libcomedi0,
- libffado2,
- libfishcamp1,
- libfli2,
- libfprint-2-2,
- libfreenect0.5,
- libgpod-common,
- libgxccd,
- libhackrf0,
- libhamlib4,
- libifd-cyberjack6,
- libiio0,
- libinovasdk1,
- libirecovery-common,
- libkf5bluezqt-data,
- libmirisdr0,
- libnfc6,
- libnitrokey-common,
- libnjb5,
- libnxt,
- libopenni-sensor-pointclouds0,
- libopenni-sensor-primesense0,
- libopenni2-0,
- libopenobex2,
- libosmosdr0,
- libpktriggercord0,
- libplayeronecamera2,
- libpsm2-2-compat,
- librem5-flash-image,
- librem5-tweaks,
- libricohcamerasdk,
- librtlsdr0,
- libsane-hpaio,
- libsane1,
- libsbig4,
- libsigrok4,
- libticables2-8,
- libvpb1,
- libx52pro0,
- libxtrxll0,
- libyubikey-udev,
- light,
- limesuite-udev,
- linuxcnc-uspace,
- liquidctl,
- lomiri-common,
- lomoco,
- ltunify,
- lvm2,
- madfuload,
- madwimax,
- mate-settings-daemon-common,
- mdadm,
- mdevctl,
- media-player-info,
- midisport-firmware,
- minidisc-utils,
- mobile-tweaks-common,
- modemmanager,
- moosefs-chunkserver,
- msi-keyboard,
- mspdebug,
- mt-st,
- mtkbabel,
- mu-editor,
- multipath-tools,
- mustang-plug,
- mutter-common,
- nbc,
- netscript-2.4,
- network-manager,
- nfs-kernel-server,
- nqc,
- nut-ipmi,
- nut-server,
- nvidia-kernel-common,
- nvme-cli,
- ocfs2-tools,
- ofono,
- ola,
- open-iscsi,
- open-vm-tools,
- openfpgaloader,
- openocd,
- openrazer-driver-dkms,
- osspd,
- pcmciautils,
- plasma-mobile-tweaks,
- ponyprog,
- printer-driver-foo2zjs,
- projecteur,
- prusa-slicer,
- pulseaudio,
- python3-btchip,
- python3-elgato-streamdeck,
- qcom-phone-utils,
- qdmr,
- qflipper,
- qlcplus,
- qthid-fcd-controller,
- razercfg,
- rdma-core,
- rear,
- rkdeveloptool,
- scanbd,
- scdaemon,
- sg3-utils-udev,
- solaar,
- spectools,
- spice-webdavd,
- srptools,
- steam-devices,
- stlink-tools,
- sunxi-tools,
- sxmo-utils,
- system-config-printer-udev,
- t2n,
- teensy-loader-cli,
- thunderbolt-tools,
- tlp,
- tlp-rdw,
- tpb,
- tpm-udev,
- trezor,
- triggerhappy,
- tucnak,
- ubertooth,
- udftools,
- udisks2-zram,
- uhd-host,
- ukui-power-manager,
- ukui-settings-daemon,
- usb-modeswitch-data,
- usbauth,
- usbmuxd,
- usbrelay,
- usbsdmux,
- uvcdynctrl,
- voctomix-outcasts,
- w1retap,
- waagent,
- x2gothinclient-smartcardrules,
- x2gothinclient-usbmount,
- xperia-flashtool,
- xpra,
- xr-hardware,
- xserver-xorg-input-wacom,
- xtrx-dkms,
- zfsutils-linux,
+# Notes:
+#  • disc-snitch.py does not need genisoimage since 2023
+#    Block other ISO mastering things (except libburn4, used by staff).
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(cdrkit~|dvd.*tools~|cdrdao~|^bcache)' | fmt -w132"
+ bcache-tools, cdrdao, cdrkit-doc, dvd+rw-tools, gcdmaster, genisoimage, growisofs, icedax, wodim,
+#  • shitlist all mkfs.* packages
+#        $ mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search bin/mkfs.'
+#    except for
+#        util-linux --- needed for /bin/mount
+#        e2fsprogs  --- handled in prisonpc-ersatz-e2fsprogs
+#        ntfs-3g    --- needed by staff for fuse mount.ntfs-3g
+#                       https://alloc.cyber.com.au/task/task.php?taskID=24592
+#        src:e2fsprogs — initramfs-tools-core → logsave; nfs-client → libcom-err2
+#    Note staff exfat uses in-kernel driver - no fuse userspace packages.
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search --package-only bin/mkfs. | grep -vFx -e e2fsprogs -e ntfs-3g | sed "s/.*/ &,/" | fmt -w132'
+ btrfs-progs, cpmtools, dosfstools, erofs-utils, exfatprogs, f2fs-tools, gfs2-utils, hfsprogs, jfsutils, mtd-utils, nilfs-tools,
+ ocfs2-tools, s3ql, udftools, util-linux-extra, xfsprogs, zonefs-tools,
+#  • In theory an inmate could write a userland filesystem with fuse.
+#        $ mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG '"aptitude search --disable-columns -F ' %e %p' '?not(?name(-dev$)) ?depends(^libfuse.*$~|^fuse3?$) ?not(?name(^~(gvfs-fuse~|ntfs-3g~|fuse~|fuse3~)$))'"
+#    Therefore shitlist anything that depends on libfuse2 or libfuse3.
+#    Except for:
+#      gvfs-fuse / ntfs3g / fuse / fuse3 (needed for staff)
+#      qemu-guest-agent (needed for staff)
+#  • pipewire complains about missing xdg-desktop-port -- do we care? --twb, September 2023
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?depends(^.*fuse.*$) ?not(?name(^~(gvfs-fuse~|ntfs-3g~|fuse~|fuse3~)$))' | fmt -w132"
+ afflib-tools, afuse, android-file-transfer, apt-cacher-ng, archivemount, avfs, beets, bindfs, bmon, btfs, buildbox, ceph-fuse,
+ ceph-osd, charliecloud-runtime, clamfs, coop-computing-tools, cryfs, cwltest, deja-dup, dirsearch, dislocker, disorderfs,
+ email-reminder, erofsfuse, ewf-tools, exfat-fuse, fdroidserver, ffmpegfs, flatpak, flatpak-builder, flatpak-tests, fosfat,
+ freedombox, ftdi-eeprom, fuse-convmvfs, fuse-emulator-gtk, fuse-emulator-sdl, fuse-overlayfs, fuse2fs, fuseext2, fusefat,
+ fusefile, fuseiso, genimage, glances, gnome-connections, gnome-core, gnome-remote-desktop, gocryptfs, gphotofs, grub2-common,
+ guestmount, httpdirfs, httpie, hugin, i3status, ifuse, inadyn, kio-fuse, lava-server, libappimage1.0abi1t64, libbde-utils,
+ libconfuse2, libfreerdp-client3-3, libguestfs0t64, libmodi-utils, libnbd-bin, libpeony3t64, libqcow-utils, libradsec0t64,
+ libsquashfuse0, libucx0, libvhdi-utils, libvirt-daemon-driver-lxc, libwim15t64, lxcfs, megacmd, merecat, mergerfs, mhddfs,
+ moosefs-client, nagios-check-xmppng, nemo-compare, nsca-ng-server, onedriver, open-vm-tools, open-vm-tools-desktop,
+ osmocom-analog, osspd, ostree, ostree-tests, phosh-core, planetfilter, plptools, pommed, postsrsd, profile-sync-daemon,
+ python3-a38, python3-async-upnp-client, python3-cairosvg, python3-didl-lite, python3-django-saml2, python3-exchangelib,
+ python3-fpdf, python3-glance, python3-irodsclient, python3-jira, python3-manila, python3-miio, python3-nbconvert, python3-odf,
+ python3-openid, python3-plaso, python3-plugwise, python3-py-serializable, python3-pyfuse3, python3-pyorbital, python3-pysaml2,
+ python3-radicale, python3-rosmaster, python3-rxv, python3-satpy, python3-scciclient, python3-scrapy, python3-slidge,
+ python3-social-auth-core, python3-sphinx, python3-sphinxcontrib.datatemplates, python3-tempest, python3-trollsched,
+ python3-untangle, python3-willow, python3-zeep, qemu-system-arm, qemu-system-mips, qemu-system-misc, qemu-system-ppc,
+ qemu-system-riscv, qemu-system-s390x, qemu-system-sparc, qemu-system-x86, qemu-utils, rbd-fuse, rbd-fuse-dbg, rdiff-backup-fs,
+ revelation, rocm-podman-support, rshim, s3ql, sanoid, saunafs-client, scanbd, seadrive-fuse, seadrive-gui, selint, simplesnap,
+ squashfuse, sshfs, tilda, tmfs, tryton-proteus, tryton-server, tup, ucx-utils, vuos-modules, wims-lti, winregfs, xandikos,
+ xdg-desktop-portal, xdg-desktop-portal-kde, xmount, xrdp, zfs-fuse, zfsnap,
+#  • shitlist udev rules packages
+#    Block EVERYTHING doc/NNNNN-udev-audit.py finds creating custom udev rules,
+#    except for a small set of things we actually want (e.g. udev & udisks2).
+#    See also doc/NNNNN-udev-audit.py
+#    See also https://git.cyber.com.au/measurements-for-PrisonPC/blob/main/D14/NNNNN-udev-audit.tar
+#    Except for:
+#      systemd             — for everything
+#      udev                — for everything
+#      udisks2             — for DVD drive
+#      upower              — for case power button (eventually)
+#      xserver-xorg-core   — for video
+#      pipewire-bin        — for audio (Debian 12+)
+#      nfs-common          — for mounting /home in Debian 12+; see https://bugs.debian.org/1024082
+#      libinput-bin        — for keyboard and mouse
+#      ir-keytable         — for infrared TV remote control
+#      qemu-guest-agent    — needed for staff VM-ized desktops, blocked in prisonpc-bad-package-conflicts-inmates
+#      spice-vdagent       — needed for staff VM-ized desktops, blocked in prisonpc-bad-package-conflicts-inmates
+#      src:console-setup   — xserver-xorg-core → keyboard-configuration
+#      src:gpsd            — marble → libgps32
+#      src:pulseaudio      — EVERYTHING → libsdl2-0 → libpulse* (even though we use pipewire-pulse now)
+#    Resolved since Debian 12:
+#      util-linux-extra    — for everything (we do not need the udev hwclock part though)
+#      libmtp-common	— DO NOT WANT, but needs to be nerfed as vlc & gvfs Depends on it via libmtp9
+#      libwacom-common     — DO NOT WANT, but xserver-xorg-input-libinput Depends on it (harmless, though)
+#      dmsetup             — DO NOT WANT, but NFSv4 client Depends on it
+#      libgphoto2-6        — DO NOT WANT, but gvfs-backends Depends on it (staff-only, for sftp:// in thunar)
+#      e2fsprogs           — DO NOT WANT, but already handled as prisonpc-ersatz-e2fsprogs
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search --package-only lib/udev/rules.d/ | grep -vFx -e apt -e systemd -e udev -e console-setup-linux -e e2fsprogs -e libffado2 -e libinput-bin -e libwacom-common -e nfs-common -e pipewire-bin -e qemu-guest-agent -e spice-vdagent -e udisks2 -e upower -e xserver-xorg-core -e dmsetup -e ir-keytable -e libmtp-common -e libgphoto2-6t64 | sed "s/.*/ &,/" | fmt -w132'
+ 0xffff, air-quality-sensor, alsa-firmware-loaders, alsa-utils, amazon-ec2-net-utils, amazon-ec2-utils, android-udev-rules,
+ antimicro, antpm, aoetools, argyll, asahi-btsync, asahi-scripts, autorandr, avarice, avrdude, awesfx, azure-vm-utils,
+ battery-stats, bcache-tools, beep, bilibop-rules, bilibop-udev, bluez, boinc-client, bolt, bottlerocket, bridge-utils,
+ brightness-udev, btrfs-progs, bumblebee, ceph-common, ceph-osd, ckb-next, cloud-init, colord, concordance-common, consolekit,
+ daxctl, ddcutil, dfu-util, direwolf, displaylink-driver, dlm-controld, dmrconfig, docker.io, dolphin-emu, drbd-utils,
+ driverctl, dualsensectl, eegdev-plugins-free, eg25-manager, elogind, esptool, feedbackd, flashprog, flashrom, fpga-icestorm,
+ g15daemon, g810-led, galileo, galileo-daemon, garmin-forerunner-tools, gcpegg, gfs2-utils, gnome-settings-daemon-common,
+ gobi-loader, goldencheetah, gpsd, gr-funcube, guestfsd, hdparm, heimdall-flash, hexagonrpcd, hylafax-server, hyperv-daemons,
+ i2c-tools, ifupdown, iio-sensor-proxy, imsprog, incus-agent, indi-armadillo-platypus, indi-dsi, indi-ffmv, indi-gphoto,
+ indi-nightscape, indi-orion-ssg3, indi-sx, infnoise, initscripts, input-remapper-daemon, inputattach, ipheth-utils,
+ iprutils, isight-firmware-tools, joystick, kanata, kdump-tools, kinect-audio-setup, knxd, kpartx, laptop-mode-tools,
+ lcdproc, ledger-wallets-udev, libacsccid1, libahp-gt-dev, libairspy0, libairspyhf1, libam7xxx0.1, libapogee3t64,
+ libasi, libbladerf2, libbmusb6, libccid, libcomedi0t64, libdjconsole-data, libfishcamp1t64, libfli2, libfprint-2-2,
+ libfreenect0.5t64, libgmobile-common, libgpib-bin, libgpod-common, libgxccd, libhackrf0, libhamlib4t64, libhydrasdr0,
+ libhydrasdr1, libifd-cyberjack6, libiio0, libinovasdk1, libirecovery-common, libkf5bluezqt-data, libm2k0.9.0, libmirisdr4,
+ libnfc6, libnitrokey-common, libnjb5, libnxt, libopenni-sensor-pointclouds0, libopenni-sensor-primesense0, libopenni2-0,
+ libopenobex2, libosmosdr0, libpktriggercord0, libplayeronecamera2t64, libpsm2-2-compat, librem5-flash-image, librem5-tweaks,
+ libricohcamerasdk, librtlsdr0, libsane1, libsbig4t64, libsigrok4t64, libticables2-8, libx52pro0, libxtrxll0t64, libyubikey-udev,
+ light, limesuite-udev, liquidctl, lomiri-common, ltunify, lvm2, madfuload, madwimax, mate-settings-daemon-common,
+ mdadm, mdevctl, media-player-info, midisport-firmware, minidisc-utils, mkosi, mobile-tweaks-common, modemmanager,
+ moosefs-chunkserver, msi-keyboard, mspdebug, mt-st, mtkbabel, multipath-tools, mustang-plug, mutter-common, nbc, network-manager,
+ nfs-kernel-server, nqc, nut-ipmi, nut-server, nvidia-kernel-common, nvme-cli, ocfs2-tools, ofono, open-iscsi, open-vm-tools,
+ openfpgaloader, openocd, openrazer-driver-dkms, openswitcher, osspd, pcmciautils, pdudaemon, plasma-mobile-tweaks, ponyprog,
+ printer-driver-foo2zjs, projecteur, prusa-slicer, pulseaudio, python3-btchip, python3-debusine, python3-elgato-streamdeck,
+ python3-nxt, python3-usbmuxctl, qatlib-service, qcom-phone-utils, qdmr, qflipper, qlcplus, qthid-fcd-controller, qtile, razercfg,
+ rdma-core, rear, rkdeveloptool, saunafs-chunkserver, scanbd, scdaemon, sd-mux-ctrl, sfp-master, sg3-utils-udev, sispmctl, solaar,
+ speakersafetyd, spectools, spice-webdavd, srcpd, srptools, steam-devices, stlink-tools, sunxi-tools, swayosd, switcheroo-control,
+ sxmo-utils, system-config-printer-udev, t2n, teensy-loader-cli, thunderbolt-tools, tillitis-tkey-udev, tiny-dfr, tlp, tlp-rdw,
+ tpm-udev, triggerhappy, tucnak, udev-hid-bpf, udftools, uhd-host, usb-modeswitch-data, usbauth, usbmuxd, usbrelay, usbsdmux,
+ uuu, uvcdynctrl, v4l2loopback-utils, vhba-dkms, voctomix-outcasts, w1retap, waagent, wireless-regdb, xfsprogs, xpadneo-dkms,
+ xr-hardware, xrt-xocl-dkms, xserver-xorg-input-wacom, xtrx-dkms, ydotool, yubihsm-connector, zfsutils-linux,
 ## Inmates MUST NOT have containers (VMs)
 ## ======================================
- libvirt-daemon,
- libvirt-clients,
- gnome-boxes,
- libvirt0,
- qemu-user,
- qemu-system-x86,
- qemu-system-data,
- grub-firmware-qemu,
- ipxe-qemu,
- systemd-container,
- libnss-mymachines,
- gnome-boxes,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(qemu~|container~|docker~|podman~|machine~|virt~|boxes~|grub~|ipxe) ?not(?name(^qemu-guest-agent$))' | fmt -w132"
+ accelerated-container-image, aqemu, boxes, buildah, bypass4netns, cl-containers, cockpit-machines, cockpit-podman,
+ containerd, containernetworking-plugins, containers-storage, crane, datalad-container, dh-virtualenv, docker-buildx,
+ docker-clean, docker-cli, docker-compose, docker-doc, docker-registry, docker.io, drum-machine, elpa-dockerfile-mode,
+ elpa-git-timemachine, elpa-helm-virtualenvwrapper, elpa-lsp-docker, elpa-virtualenvwrapper, fakemachine,
+ fonts-tibetan-machine, gir1.2-govirt-1.0, gir1.2-libvirt-glib-1.0, gnome-boxes, golang-docker-credential-helpers,
+ golang-github-containernetworking-plugin-dnsname, golang-github-containers-common, golang-github-containers-image,
+ grub-cloud-amd64, grub-common, grub-coreboot, grub-coreboot-bin, grub-coreboot-dbg, grub-customizer, grub-efi,
+ grub-efi-amd64, grub-efi-amd64-bin, grub-efi-amd64-dbg, grub-efi-amd64-signed, grub-efi-amd64-signed-template,
+ grub-efi-amd64-unsigned, grub-efi-ia32, grub-efi-ia32-bin, grub-efi-ia32-dbg, grub-efi-ia32-unsigned, grub-emu, grub-emu-dbg,
+ grub-firmware-qemu, grub-ieee1275, grub-ieee1275-bin, grub-ieee1275-dbg, grub-imageboot, grub-ipxe, grub-linuxbios,
+ grub-pc, grub-pc-bin, grub-pc-dbg, grub-rescue-pc, grub-theme-breeze, grub-theme-starfield, grub-xen, grub-xen-bin,
+ grub-xen-dbg, grub-xen-host, grub2, grub2-common, grub2-splashimages, gvproxy, imgcrypt, imvirt, imvirt-helper, ipxe,
+ ipxe-qemu, ipxe-qemu-amd64, kdocker, libclass-container-perl, libclass-virtual-perl, libfile-find-rule-filesys-virtual-perl,
+ libfilesys-virtual-perl, libfilesys-virtual-plain-perl, libghc-boxes-doc, libghc-boxes-prof, libghc-genvalidity-containers-doc,
+ libghc-genvalidity-containers-prof, libghc-mutable-containers-doc, libghc-mutable-containers-prof, libghc-nonempty-containers-doc,
+ libghc-nonempty-containers-prof, libghc-ordered-containers-doc, libghc-ordered-containers-prof, libghc-unordered-containers-doc,
+ libghc-unordered-containers-prof, libghc-validity-containers-doc, libghc-validity-containers-prof, libgovirt-common,
+ libgovirt2, libimvirt-perl, libnss-libvirt, libobject-container-perl, libpicocontainer-java, libpicocontainer-java-doc,
+ libpicocontainer1-java, libplexus-component-annotations-java, libplexus-component-metadata-java, libplexus-container-default-java,
+ libplexus-container-default1.5-java, libqt5hunspellinputmethod5, libqt5virtualkeyboard5, libqt6virtualkeyboard6,
+ libsqlite3-mod-virtualpg, libsys-virt-perl, libvirt-clients, libvirt-clients-qemu, libvirt-common, libvirt-daemon,
+ libvirt-daemon-common, libvirt-daemon-config-network, libvirt-daemon-config-nwfilter, libvirt-daemon-driver-interface,
+ libvirt-daemon-driver-lxc, libvirt-daemon-driver-network, libvirt-daemon-driver-nodedev, libvirt-daemon-driver-nwfilter,
+ libvirt-daemon-driver-qemu, libvirt-daemon-driver-secret, libvirt-daemon-driver-storage, libvirt-daemon-driver-storage-disk,
+ libvirt-daemon-driver-storage-gluster, libvirt-daemon-driver-storage-iscsi, libvirt-daemon-driver-storage-iscsi-direct,
+ libvirt-daemon-driver-storage-logical, libvirt-daemon-driver-storage-mpath, libvirt-daemon-driver-storage-rbd,
+ libvirt-daemon-driver-storage-scsi, libvirt-daemon-driver-storage-zfs, libvirt-daemon-driver-vbox, libvirt-daemon-driver-xen,
+ libvirt-daemon-lock, libvirt-daemon-log, libvirt-daemon-plugin-lockd, libvirt-daemon-plugin-sanlock, libvirt-daemon-system,
+ libvirt-daemon-system-systemd, libvirt-daemon-system-sysv, libvirt-dbus, libvirt-doc, libvirt-glib-1.0-0, libvirt-glib-1.0-data,
+ libvirt-l10n, libvirt-login-shell, libvirt-ocaml, libvirt-sanlock, libvirt-ssh-proxy, libvirt-wireshark, libvirt0,
+ libvirtodbc0, libvirtualpg0t64, libweb-machine-perl, libxml-sax-machines-perl, luksy, machineid, munin-libvirt-plugins,
+ node-cli-boxes, node-is-docker, nydus-snapshotter, php-psr-container, podman, podman-compose, podman-docker, podman-remote,
+ podman-toolbox, prometheus-libvirt-exporter, python-sortedcontainers-doc, python3-django-cache-machine, python3-docker,
+ python3-dockerpty, python3-dockerpycreds, python3-libvirt, python3-podman, python3-pyvirtualdisplay, python3-qemu-qmp,
+ python3-sortedcontainers, python3-time-machine, python3-virt-firmware, python3-virtualbmc, python3-virtualenv,
+ python3-virtualenv-clone, python3-virtualenvwrapper, qemu-block-extra, qemu-system, qemu-system-arm, qemu-system-common,
+ qemu-system-data, qemu-system-gui, qemu-system-mips, qemu-system-misc, qemu-system-modules-opengl, qemu-system-modules-spice,
+ qemu-system-ppc, qemu-system-riscv, qemu-system-s390x, qemu-system-sparc, qemu-system-x86, qemu-system-xen, qemu-user,
+ qemu-user-binfmt, qemu-utils, qemu-web-desktop, qml-module-qtquick-virtualkeyboard, qml6-module-qtquick-virtualkeyboard,
+ qt6-virtualkeyboard-doc, qt6-virtualkeyboard-doc-html, qt6-virtualkeyboard-examples, qt6-virtualkeyboard-plugin,
+ qtvirtualkeyboard-plugin, qtvirtualkeyboard5-doc, qtvirtualkeyboard5-doc-html, qtvirtualkeyboard5-examples, ruby-docker-api,
+ ruby-dry-container, ruby-eventmachine, ruby-fog-libvirt, ruby-google-apis-container-v1, ruby-google-apis-container-v1beta1,
+ ruby-libvirt, ruby-state-machines, ruby-state-machines-activemodel, ruby-state-machines-activerecord, ruby-virtus,
+ stargz-snapshotter, systemctl, virt-install, virt-manager, virt-p2v, virt-top, virt-v2v, virt-viewer, virt-what,
+ virtinst, virtiofsd, virtme-ng, virtnbdbackup, virtualbmc, virtualbox-guest-additions-iso, virtualenv, virtualenvwrapper,
+ virtualenvwrapper-doc, virtualgps, virtualjaguar, virtuoso-minimal, virtuoso-opensource, virtuoso-opensource-7,
+ virtuoso-opensource-7-bin, virtuoso-opensource-7-common, virtuoso-server, virtuoso-vad-bpel, virtuoso-vad-conductor,
+ virtuoso-vad-demo, virtuoso-vad-doc, virtuoso-vad-isparql, virtuoso-vad-rdfmappers, virtuoso-vad-sparqldemo, virtuoso-vad-syncml,
+ virtuoso-vad-tutorial, virtuoso-vsp-startpage, wmdocker,
 ## Inmates MUST NOT have root REPL (& SHOULD NOT get any REPL)
 ## ===========================================================
-# NOTE: staff need x-terminal-emulator (xfce4-terminal).
-# $ aptitude search -F ' %p,' '(?provides(x-terminal-emulator) | ?tag(terminal) ) ?not(?name(^xfce4-terminal$))'
- alacritty,
- bogl-bterm,
- cool-retro-term,
- deepin-terminal,
- eterm,
- foot,
- fqterm,
- gnome-console,
- gnome-terminal,
- guake,
- kitty,
- konsole,
- lxterminal,
- mate-terminal,
- mlterm,
- mlterm-common,
- mlterm-im-m17nlib,
- mlterm-im-scim,
- mlterm-im-uim,
- mlterm-tiny,
- mlterm-tools,
- mssh,
- pterm,
- putty,
- qterminal,
- rxvt-unicode,
- sakura,
- seyon,
- stterm,
- terminal.app,
- terminator,
- terminology,
- termit,
- tilda,
- tilix,
- xiterm+thai,
- xterm,
- xtermcontrol,
- xtermset,
- xttitle,
- yakuake,
- yeahconsole,
- zutty,
-# NOTE: some terminal emulators don't Provides: x-terminal-emulator, so
-#       this list is handwritten!
- konsole-kpart,
- fbterm,
- libqtermwidget5-1,
-#xfce4-terminal,
-#libvte-2.91-0,
-#libvte-2.91-common,
- libvte-2.91-gtk4-0,
- libvterm0,
- libvte9,
- libvte-common,
- node-xterm,
- libjs-xterm,
- python3-terminado,
- python3-pyte,
- s3dvt,
- xgterm,
+# Shitlist "all" terminal emulators
+# Notes:
+#  • staff need x-terminal-emulator (xfce4-terminal).
+#  • vte (old version, not needed by staff)
+#  • vte2* (but needed for staff)
+#  • FUCKING SIGH, xfonts-terminus provides the GOOD OpenType format of Terminus, but
+#    catalycm-dda-data → fonts-terminus (src:cool-retro-term) which is the LEGACY TrueType format of Terminus.
+#    Why is some random terminal emulator providing an independent version of Terminus font family?!!
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?description(terminal.emulator~|xterm) ?not(?essential) ?not(?name(^xfce4-terminal$)) ?not(?reverse-depends(^xfce4-terminal$)) ?not(?reverse-depends(?reverse-depends(^xfce4-terminal$))) ?not(?reverse-depends(^ucf))' | fmt -w132" --aptopt='Acquire::Languages "en"'
+ 4pane, aerc, alacritty, ansifilter, ansifilter-gui, aumix, blackbox-terminal, c3270, catdvi, chiark-scripts, cmatrix-xfont,
+ colortest, colortest-python, cool-retro-term, ddd, deepin-terminal, elpa-eat, elpa-vterm, emacs-libvterm, eterm,
+ fbterm, fonts-atarismall, fonts-firacode, foot, foot-extra-terminfo, foot-terminfo, foot-themes, freesweep, fte-terminal,
+ gambas3-gb-form-terminal, gir1.2-vte-2.91, gir1.2-vte-3.91, gmrun, gnome-console, gnome-terminal, gnome-terminal-data, grabc,
+ irssi-scripts, jupp, kildclient, kildclient-doc, kitty, kitty-doc, kitty-shell-integration, kitty-terminfo, kmscon, konsole,
+ konsole-kpart, libconvert-color-xterm-perl, libghc-termonad-doc, libghc-termonad-prof, libjs-term.js, libjs-xterm, libpugixml1v5,
+ libqtermwidget6-2, libt3key-bin, libt3key1, libterm-extendedcolor-perl, libterm-readline-perl-perl, libtermkey1, libtermpaint0a,
+ libtsm4, libtty1t64, libvte-2.91-doc, libvte-2.91-gtk4-0, libvte-2.91-gtk4-doc, libvte-common, libvte9t64, libvterm-bin,
+ libvterm0, libxine2-console, libyascreen0, lsix, luit, lwm, lxde, lxde-core, lxterminal, mate-terminal, mate-terminal-common,
+ mlterm, mlterm-common, mlterm-im-fcitx, mlterm-im-ibus, mlterm-im-m17nlib, mlterm-im-scim, mlterm-im-skk, mlterm-im-uim,
+ mlterm-tiny, mlterm-tools, nautilus-extension-gnome-terminal, node-node-pty, node-ultron, node-xterm, opencu, pterm, ptyxis,
+ pugixml-doc, putty, python-pyte-doc, python-terminado-doc, python-urwid-doc, python3-colored, python3-pyqrcode, python3-pyte,
+ python3-terminado, python3-termqt, python3-textual-image, python3-urwid, python3-xstatic-term.js, python3-xtermcolor,
+ qterminal, qtermwidget-data, randomplay, rxvt-unicode, s3dvt, sakura, ser2net, shellinabox, singular-ui-xterm, stterm,
+ terminal.app, terminology, terminology-data, termit, termonad, teseq, tilda, tpp, tweak, vde2, vivid, vttest, w3m-img,
+ xfce4-goodies, xfonts-traditional, xgterm, xine-console, xiterm+thai, xjdic, xjed, xpaint, xterm, xtermcontrol, xtermset,
+ xtitle, xttitle, yakuake, yeahconsole, zutty,
+# Manually-added shitlist not matching the above pattern
+ qterm, bootterm, gtkterm, termshark, qtterminal, lua-term, terminator, amtterm, bochs-term, bogl-bterm,
+ cairo-dock-terminal-plug-in, fqterm, pluma-plugin-terminal, qterm, sugar-terminal-activity, xdg-terminal-exec,
+# Shitlist "all" privesc frameworks
 # We need at most one privesc framework.  Block the rest.
 # We need thunar->udisks2->polkit for mounting/ejecting DVDs.
- sudo,
- sudo-ldap,
-# New in Debian 12 -- pkexec is separated out from polkit-1 itself.
-# As a result, we can now explicitly block it.
-# UPDATE: no we can't.
-# policykit-1 : Depends: pkexec (= 122-3) but it is not going to be installed
-# UPDATE: yes we can because we only need polkitd, and policykit-1 is a legacy alias for polkitd + pkexec.
- pkexec,
-# Explicitly block polkitd-pkla, a backcompat hack for polkitd.
-# We do not use it, and we do not want it accidentally "winning" over
-# default-deny .rules we write in modern polkitd's javascript.
- polkitd-pkla,
-# kde-cli-tools provides kdesu, the KDE equivalent of pkexec
-# kde-cli-tools also provides kdeeject (which might bypass disc drive locking)
- kde-cli-tools, libkf5su5, libkf5su-bin, libkf5su-data,
-# chromium-sandbox REDUCES security.
-# It should be banned, not installed.
-# It is only existing as a workaround for kernels without user_ns.
-# https://bugs.debian.org/839277
-# https://bugs.debian.org/913116
- chromium-sandbox,
-# These are alternatives to the XFCE4 applications/start menu.
-# They provide easy ways to run an arbitrary shell command (i.e. Win+R).
-# There is no easy way to remove that feature while keeping the "nice menu" feature.
- xfce4-appfinder,
- xfce4-whiskermenu-plugin,
+# We need do not need pkexec part of polkit
+# As at Debian 14, sudo-ldap is gone.
+# As at Debian 14, polkitd-pkla is gone.
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(sudo~|kdesu~|polkit~|policykit~|kde-cli-tools) ?not(?name(^polkitd$)) ?not(?reverse-depends(^polkitd$)) ?not(?name(sudoku))' | fmt -w132"
+ gir1.2-polkit-1.0, hyprpolkitagent, kde-cli-tools, kde-cli-tools-data, libkf5su-bin, libkf5su-data, libkf5su-doc, libkf5su5,
+ libkf6su-bin, libkf6su-data, libkf6su-doc, libkf6su6, libnss-sudo, libpolkit-qt5-1-1, libpolkit-qt6-1-1, lomiri-polkit-agent,
+ lxqt-policykit, lxqt-policykit-l10n, lxqt-sudo, lxqt-sudo-l10n, mate-polkit, mate-polkit-bin, mate-polkit-common, pkexec,
+ policykit-1-doc, polkit-kde-agent-1, sudo, sudo-ldap, sudo-rs, xfce-polkit,
+# Manually-added shitlist of miscellaneous other things.
+# Notes:
+#  • chromium-sandbox REDUCES security.
+#    It should be banned, not installed.
+#    It is only existing as a workaround for kernels without user_ns.
+#    https://bugs.debian.org/839277
+#    https://bugs.debian.org/913116
+#  • These are alternatives to the XFCE4 applications/start menu.
+#    They provide easy ways to run an arbitrary shell command (i.e. Win+R).
+#    There is no easy way to remove that feature while keeping the "nice menu" feature.
+ chromium-sandbox, xfce4-appfinder, xfce4-whiskermenu-plugin,
 ## Inmates SHOULD NOT have a text editor
 ## =====================================
-# NOTE: staff need mousepad (GUI text editor), thus also libgtksourceview-4-0.
-# CLI text editors
- editor,
-# https://codesearch.debian.net/search?q=update-alternatives+--install+%2Fusr%2Fbin%2Feditor+editor&literal=1
- cream, dav-text, diffstat, e3, efte, elvis-tiny, fte, gnuserv, joe, jove, jupp,
- le, lpe, mc, mg, nano, ne, nedit, neovim, ng, nvi, tilde, vile, xemacs21, yi,
- zile,
- micro,
-# GUI text editors (not comprehensive)
-# FIXME: not updated for Debian 12.
- pluma,
- juffed,
- gedit,
- kate,
- kwrite,
- retext,
- yudit,
- textedit.app,
-# de facto GUI text editors (meant for something else, but you can easily create attack.sh files).
-# NOTE: in lyx, use File>Import>Plain text and File>Export>Plain text.
-# FIXME: not updated for Debian 12.
- lyx,
- texstudio,
- texmaker,
- kile,
- fritzing,
- robocode,
- vigor,
-# The GTK / Qt widgets that provide text editor functionality.
-# This will error out if an app has such an editor as an embedded widget.
- libkf5texteditor5,
- libgtksourceview-5-0,
- libgtksourceview-3.0-1,
- gir1.2-gtksource-4,
-# ?source-package(kross) is for "embedded scripting", but orthogonal to kf5texteditor?
- kross-dev, kross, libkf5krosscore5, libkf5krossui5,
+# Manually-added shitlist of GUI text editors, i.e. serious concern.
+# This list is NOT comprehensive.
+# This list includes de facto GUI text editors
+# (meant for something else, but you can easily create attack.sh files).
+# In lyx, use File>Import>Plain text and File>Export>Plain text.
+# Except mousepad (used by staff)
+# Except inkscape → libgtksourceview-4-0 (all users)
+# Except mousepad → libgtksourceview-4-0 (staff)
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(pluma~|juffed~|gedit~|^kate$~|ktextedit~|gtksourceview~|kwrite~|retext~|featherpad~|focuswriter~|kakoune~|kilo~|ledit~|levee~|liquidsoap~|^lyx$~|^mle$~|mmm-mode~|ncurses-hexedit~|noblenote~|manuskript~|notepadqq~|poke-elf~|sml-mode~|^tea$~|texmacs~|^tweak$~|vigor~|textedit.app~|texstudio~|texmaker~|kile~|fritzing~|robocode~|jedit) ?not(?name(^mousepad$)) ?not(?reverse-depends(^mousepad$))' | fmt -w132"
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(pluma~|juffed~|gedit~|^kate$~|ktextedit~|gtksourceview~|kwrite~|retext~|featherpad~|focuswriter~|kakoune~|kilo~|ledit~|levee~|liquidsoap~|^lyx$~|^mle$~|mmm-mode~|ncurses-hexedit~|noblenote~|manuskript~|notepadqq~|poke-elf~|sml-mode~|^tea$~|texmacs~|^tweak$~|vigor~|textedit.app~|texstudio~|texmaker~|kile~|fritzing~|robocode~|jedit) ?not(?source-package(^mousepad$)) ?not(?reverse-depends(?source-package(^mousepad$))) ?not(?reverse-depends(?reverse-depends(?source-package(^mousepad$))))' | fmt -w132"
+ bibledit, bibledit-cloud, bibledit-cloud-data, bibledit-data, debugedit, dgedit, elpa-sml-mode, featherpad,
+ featherpad-l10n, focuswriter, fonts-kiloji, fonts-lyx, fonts-texmacs, fritzing, fritzing-data, fritzing-parts, gedit,
+ gedit-common, gedit-latex-plugin, gedit-plugin-bookmarks, gedit-plugin-bracket-completion, gedit-plugin-character-map,
+ gedit-plugin-code-comment, gedit-plugin-color-picker, gedit-plugin-draw-spaces, gedit-plugin-join-lines, gedit-plugin-multi-edit,
+ gedit-plugin-session-saver, gedit-plugin-smart-spaces, gedit-plugin-terminal, gedit-plugin-word-completion,
+ gedit-plugins, gedit-plugins-common, gedit-source-code-browser-plugin, gir1.2-amtk-5, gir1.2-gfls-1, gir1.2-gtksource-3.0,
+ gir1.2-gtksource-300, gir1.2-gtksource-4, gir1.2-gtksource-5, gir1.2-pluma-1.0, gir1.2-tepl-6, jedit, juffed, juffed-plugins,
+ kakoune, kate, kate-data, kile, kile-doc, kile-l10n, kilo, ktexteditor-data, ktexteditor-katepart, kwrite, kwrited,
+ ledit, levee, libgedit-amtk-5-0, libgedit-amtk-5-common, libgedit-gfls-1-0, libgedit-gfls-common, libgedit-gfls-doc,
+ libgedit-gtksourceview-300-3, libgedit-gtksourceview-300-common, libgedit-gtksourceview-300-doc, libgedit-tepl-6-3,
+ libgedit-tepl-common, libgtksourceview-3.0-1, libgtksourceview-3.0-common, libgtksourceview-3.0-doc, libgtksourceview-4-doc,
+ libgtksourceview-4-tests, libgtksourceview-5-0, libgtksourceview-5-common, libgtksourceview-5-doc, libgtksourceview-5-tests,
+ libgtksourceviewmm-3.0-0v5, libgtksourceviewmm-3.0-doc, libjuff0.10t64, libkf5texteditor-bin, libkf5texteditor-doc,
+ libkf5texteditor5, libkf6texteditor-bin, libkf6texteditor-data, libkf6texteditor-doc, libkf6texteditor-katepart,
+ libkf6texteditor6, libtk-objeditor-perl, liquidsoap, liquidsoap-doc, liquidsoap-mode, lyx, lyx-common, manuskript, mle, mmm-mode,
+ ncurses-hexedit, noblenote, notepadqq, pluma, pluma-common, pluma-doc, pluma-plugin-bookmarks, pluma-plugin-bracketcompletion,
+ pluma-plugin-codecomment, pluma-plugin-quickhighlight, pluma-plugin-smartspaces, pluma-plugin-sourcecodebrowser,
+ pluma-plugin-synctex, pluma-plugin-terminal, pluma-plugin-wordcompletion, pluma-plugins, pluma-plugins-common, poke-elf,
+ qxgedit, retext, robocode, sml-mode, tea, tea-data, texmacs, texmacs-base, texmacs-bin, texmacs-doc, texmacs-texmf, texmaker,
+ texmaker-data, texstudio, texstudio-doc, texstudio-l10n, textedit.app, tweak, vigor,
+# Manually-added shitlist of mostly text editors, i.e. not a real concern.
+# Last updated for Debian 14.
+# See also this list:
+#  https://codesearch.debian.net/search?q=update-alternatives+--install+%2Fusr%2Fbin%2Feditor+editor&literal=1
+ cream, dav-text, diffstat, e3, efte, elvis-tiny, fte, joe, jove, jupp, le, mc, mg, micro, nano, nano-tiny, ne, ng, ng-common,
+ nedit, neovim, nvi, tilde, yi, zile, bvi, chr, emacs, emacsen, emacsen-common, dhex, dte, e-wrapper, ed, edlin, vis, poke, skim,
+ vim, vim-common, vile, vile-common, yudit, yudit-common, jed, jed-common, wxhexeditor, wily,
 ## Inmates SHOULD NOT have access to cron-style scheduling (#30091)
 ## ================================================================
-# NOTE: systemd timer units can still be used.
- anacron,
- at,
- cron,
- featherpad,
- systemd-cron,
+# https://alloc.cyber.com.au/task/task.php?taskID=30091
+# NOTE: systemd timer units can still be used, but
+# there is a checker on the server side that nerfs attempts to use systemd timers.
+# Manually-added shitlist.
+ anacron, at, bcron, cronie, systemd-cron, cron, cron-daemon,
 ## Inmates SHOULD NOT have miscellaneous scary things
 ## ==================================================
 # In principle IPP2 supports authentication, though
@@ -954,9 +688,6 @@ Conflicts:
 # Applications almost always use cups as a library (not CLI fork+exec binaries).
 # When used as a library, this spoofing is much harder (maybe impossible).
  cups-client,
-# As at Debian 11, python 2.x is obsolete.
-# We REALLY should not see it anywhere!
- python2,
 # Debian 11 only provides security support for gecko (firefox-esr) and blink (chromium).
 # You should assume all other browser engines are insecure.
 # https://www.debian.org/releases/stable/arm64/release-notes/ch-information.en.html
@@ -1052,16 +783,20 @@ Conflicts:
  xemacs21-mule,
  xemacs21-mule-canna-wnn,
  xemacs21-nomule,
-# X11 doesn't REALLY support screen locking:
+# X11 does not REALLY support screen locking:
 #   https://www.jwz.org/blog/2021/01/i-told-you-so-2021-edition/
 # Rather than pretend, we simply do not let inmate lock the screen.
 # This also prevents inmate in a shared area from locking the screen and walking away, which is a sort of DOS.
- xscreensaver,
- kscreensaver,
- gnome-screensaver,
- mate-screensaver,
- cinnamon-screensaver,
- ukui-screensaver,
+# Also do not let detainees suspend.
+# Can probably still suspend via systemd...
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?or(?source-package(screen.*saver~|power.*manager), ?name(screen.*saver~|power.*manager~|upower~|thermald~|sleepd))' | fmt -w132"
+ boinc-screensaver, cairo-dock-powermanager-plug-in, cinnamon-screensaver, cpupower-gui, gir1.2-upowerglib-1.0,
+ gnome-power-manager, libcpupower1, libopengl-xscreensaver-perl, libukui-screensaverclient0, libupower-glib3, libxcb-screensaver0,
+ linux-cpupower, mate-power-manager, mate-power-manager-common, mate-screensaver, mate-screensaver-common, sleepd, thermald,
+ ukui-power-manager, ukui-screensaver, ukui-screensaverserver, unicode-screensaver, upower, upower-doc, upower-tests,
+ xfce4-power-manager, xfce4-power-manager-data, xfce4-power-manager-plugins, xfce4-screensaver, xscreensaver, xscreensaver-data,
+ xscreensaver-data-extra, xscreensaver-gl, xscreensaver-gl-extra, xscreensaver-screensaver-bsod, xscreensaver-screensaver-dizzy,
+ xscreensaver-screensaver-webcollage,
 # Also don't let them suspend.
 # FIXME: can probably still suspend via systemd...
  xfce4-power-manager,
@@ -1090,300 +825,133 @@ Conflicts:
  kde-config-mailtransport,       kde-config-telepathy-accounts,
  khelpcenter,
  kwalletmanager,
-# Blacklist everything that provides dbus-1/services/org.kde.*, except kio kded5 libkf5globalaccel-data (kdeedu needs those).
- choqok,
- dolphin,
- elisa,
- k3b,
- kactivitymanagerd,
- kalarm,
- kalendarac,
- kde-config-plymouth,
- kde-config-sddm,
- kde-config-systemd,
- kde-spectacle,
- kde-telepathy-contact-list,
- kdeconnect,
- kdenetwork-filesharing,
- kdesvn-kio-plugins,
- keurocalc-data,
- kget,
- khelpcenter,
- kio-extras-data,
- kio-fuse,
- kmail,
- kongress,
- kontact,
- konversation,
- korganizer,
- kscreen,
- ksysguard,
- ksystemstats,
- ktexteditor-data,
- kwalletmanager,
- libkf5libkdepim-dev,
- libkf5screen-bin,
- libkf5sysguard-data,
- libkf5wallet-bin,
- libkpmcore10,
- plasma-desktop-data,
- plasma-dialer,
- plasma-discover-backend-snap,
- plasma-disks,
- plasma-workspace,
- plasma-workspace-data,
- powerdevil,
- smb4k,
+# Shitlist everything that provides dbus-1/services/org.kde.*
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search --package-only dbus-1/services/org.kde. | grep -vFx -e kio -e kio6 | sed "s/.*/ &,/" | fmt -w132'
+ amarok, calindori, dolphin, elisa, kactivitymanagerd, kalendarac, kclock, kde-spectacle, kdeconnect, kded5, kded6,
+ kdesvn-kio-plugins, kget, khelpcenter, kio-extras, kio-fuse, kmail, knighttime, kongress, kontact, konversation, korganizer,
+ kscreen, ksystemstats, kwallet6, kwalletmanager, kweather, libkscreen-bin, neochat, plasma-dialer, plasma-workspace, tokodon,
  yakuake,
-# Blacklist everything that provides /usr/lib/x86_64-linux-gnu/qt5/plugins/kf5/kio/ except kio itself.
- baloo-kf5,
- bluedevil,
- kamera,
- kde-zeroconf,
- kdeconnect,
- kdepim-runtime,
- kio-admin,
- kio-audiocd,
- kio-extras,
- kio-gdrive,
- kio-gopher,
- kio-ldap,
- kio-perldoc,
- krusader,
- libk3b-extracodecs,
- libkf5kdelibs4support5-bin,
- okular-extra-backends,
- plasma-workspace,
-# Blacklist everything that provides polkit*kde.
- k3b,
- kalarm,
- kde-config-cron,
- kde-config-plymouth,
- kde-config-sddm,
- kde-config-systemd,
- kdenetwork-filesharing,
- kdevelop-python-data,
- kinfocenter,
- kinit,
- kio-admin,
- ktexteditor-data,
- kwalletmanager,
- libkf5sysguard-data,
- libkpmcore10,
- libkpmcore12,
- plasma-desktop-data,
- plasma-discover-backend-snap,
- plasma-disks,
- plasma-firewall,
- plasma-workspace-data,
- polkit-kde-agent-1,
- powerdevil,
- smb4k,
-## Inmates SHOULD NOT be able to use VLC for evil
-## ==============================================
+# Shitlist everything that provides /usr/lib/x86_64-linux-gnu/qt5/plugins/kf5/kio/
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search --package-only --regex /usr/lib/.*/plugins/kf[56]/kio/ | grep -vx -e kio -e kio6 | sed "s/.*/ &,/" | fmt -w132'
+ baloo6, bluedevil, kamera, kate, kde-zeroconf, kdeconnect, kdepim-runtime, kio-admin, kio-audiocd, kio-extras, kio-gdrive,
+ kio-gopher, kio-ldap, kio-perldoc, konq-plugins, krusader, kup-backup, libk3b-extracodecs, plasma-workspace,
+# Shitlist everything that provides polkit*kde.
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search --package-only --regex polkit.*kde | sed "s/.*/ &,/" | fmt -w132'
+ drkonqi, k3b, kalarm, kde-config-plymouth, kde-config-sddm, kde-inotify-survey, kdenetwork-filesharing, kinfocenter,
+ kio-admin, ktexteditor-data, kwalletmanager, libkf6texteditor-data, libkpmcore13, libksysguard-data, plasma-desktop-data,
+ plasma-discover-backend-snap, plasma-disks, plasma-firewall, plasma-mobile, plasma-widgets-addons, plasma-workspace-data,
+ polkit-kde-agent-1, powerdevil, smb4k,
 ## Inmates SHOULD NOT have packaging tools
 ## =======================================
- packagekit,
- packagekit-tools,
  dpkg-dev,
  python3-apt,
 ## Inmates SHOULD NOT have diagnostic tools
 ## ========================================
-# certutil lets inmates manipulate who Chromium trusts.
- libnss3-tool,
+# • certutil (libnss3-tools) - manipulate who Chromium trusts.
+# • drkonqi - report crash to KDE over http
+# • xmlgui - includes ksendbugemail, which sounds undesirable
+# • iproute2 - includes super useful "ip" and "ss" debugging tools
+# • acl - rarely-used debugging "getfacl" and "setfacl"
+#   In Debian 9 systemd postinst used these.
+#   In Debian 11+, systemd-tmpfiles does this via C code (libacl1?).
+#   So we can shitlist acl.
+# UPDATE: kbounce kgeography &c → libkf6xmlgui6 (but do not need the app)
+ libnss3-tools,
  gnutls-bin,
-# drkonqi - report crash to KDE over http
  drkonqi,
-# libkf5xmlgui-bin includes ksendbugemail, which sounds undesirable.
+ libkxml2-java,
  libkf5xmlgui-bin,
-# iproute2 includes super useful "ip" and "ss" debugging tools.
-# In Debian 9, we used it.  In Debian 11 we don't.
+ libkf5xmlgui-data,
+ libkf5xmlgui5,
+ libkf6xmlgui-data,
+ libkf6xmlgui6,
  iproute2,
-# acl includes rarely-used debugging "getfacl" and "setfacl".
-# In Debian 9 systemd's postinst used these.
-# In Debian 11, systemd-tmpfiles does this via C code.
-# So we can just block this package entirely.
  acl,
+ gdb, gdb-minimal, gdb-multiarch, gdb-source, gdbserver,
 ## Inmates SHOULD NOT have development tools
 ## =========================================
- libc-dev, libc6-dev,
 # libc-dev should be enough to block most compiler stuff.
-# $ aptitude search -F ' %p,' '?name(-compiler$)'
- blueprint-compiler,
- brig-compiler,
- c++-compiler,
- c-compiler,
- c-sharp-2.0-compiler,
- c-sharp-3.0-compiler,
- c-sharp-4.0-compiler,
- c-sharp-4.5-compiler,
- c-sharp-compiler,
- closure-compiler,
- d-compiler,
- d-v2-compiler,
- default-d-compiler,
- device-tree-compiler,
- elm-compiler,
- flatbuffers-compiler,
- fortran-compiler,
- fortran77-compiler,
- fortran95-compiler,
- fp-compiler,
- go-compiler,
- haskell-compiler,
- inform6-compiler,
- java-compiler,
- libnvidia-compiler,
- libnvidia-tesla-470-compiler,
- libnvidia-tesla-compiler,
- lisp-compiler,
- m2-compiler,
- node-vue-template-compiler,
- node-webassemblyjs-helper-compiler,
- node-weex-template-compiler,
- objc++-compiler,
- objc-compiler,
- protobuf-c-compiler,
- protobuf-compiler,
- rake-compiler,
- ruby-ffi-compiler,
- sludge-compiler,
- thrift-compiler,
- vkd3d-compiler,
+ libc-dev, libc6-dev,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?name(-compiler$)' | fmt -w132"
+ algol68-compiler, blueprint-compiler, c++-compiler, c-compiler, c-sharp-2.0-compiler, c-sharp-3.0-compiler, c-sharp-4.0-compiler,
+ c-sharp-4.5-compiler, c-sharp-compiler, closure-compiler, cobol-compiler, d-compiler, d-v2-compiler, device-tree-compiler,
+ elm-compiler, flatbuffers-compiler, fortran-compiler, fortran77-compiler, fortran95-compiler, fp-compiler, go-compiler,
+ haskell-compiler, inform6-compiler, java-compiler, lisp-compiler, m2-compiler, mlton-compiler, node-vue-template-compiler,
+ node-webassemblyjs-helper-compiler, objc++-compiler, objc-compiler, protobuf-c-compiler, protobuf-compiler, rake-compiler,
+ ruby-ffi-compiler, rust-compiler, sludge-compiler, thrift-compiler, vkd3d-compiler,
 # Some compilers don't have a "Provides: rust-compiler" so have to be denylisted by hand.
  rustc,
  clang,
  llvm,
- llvm-14,
+ llvm-19,
+ llvm-21,
  pkgconf,
  wx-common,
- golang-1.20-go,
- golang-1.21-go,
-# ----------------------------------------------------------------------
-# Fuck it, let's explicitly block EVERY package whose name ends in -dev!
-# $ aptitude search -F ' %p,' '?name(-dev$)'
-# UPDATE: this takes like 5 minutes of 100% CPU to run "dh binary", and
-#         over 20 minutes at 100% CPU to run "lintian".
-#         Apparently lintian does not scale to 30,000+ Conflicts lines...
-#         How about it we limit this just -dev packages that *anything* depends on?
-#         And do not themselves depend on any -dev package?
-#         That will eliminate all the golang -dev packages which have 0 dependencies and 0 reverse dependencies.
-#         That reduces the package list from ~37000 to ~2500.
-# $ aptitude search -F ' %p,' '?name(-dev$) ?reverse-depends(.) ?not(?depends(?name(-dev$)))'
-#
-# UPDATE:
-#
-# <jwilk> Couldn't you block installing packages by pinning?
-# <jwilk> "P < 0    prevents the version from being installed"
-# <twb> Offhand I'm not sure, but you might be right.
-#       I think the error message would be less clear, though.
-#       Right now I get an error message like
-#
-#           The following packages have unmet dependencies:
-#            prisonpc-bad-package-conflicts-everyone : Conflicts: fuse
-#            xfce4-terminal : Depends: libvte-2.91-0 (>= 0.51.90) but it is not installable
-#           E: Unable to correct problems, you have held broken packages.
-#
-# <twb> When I started that approach, I did not understand pinning as well as I do today.
-#       jwilk: ah I found one reason: can't "Conflicts: x-terminal-emulator" in apt preferences.
-#       Works well for *-dev, though it doesn't print the Explanation line.
-#       AND you can bypass it if you do "apt install libc6-dev/bookworm", so it's not actually 100% working.
-#
-#           root@hera:/# cat >/etc/apt/preferences.d/fuck
-#           Package: *-dev
-#           Pin: version *
-#           Pin-Priority: -1
-#
-#           root@hera:/# apt install libc6-dev
-#           Package libc6-dev is not available, but is referred to by another package.
-#           This may mean that the package is missing, has been obsoleted, or
-#           is only available from another source
-#           However the following packages replace it:
-#             rpcsvc-proto libcrypt-dev libnsl-dev
-#           E: Package 'libc6-dev' has no installation candidate
-#
-#           root@hera:/# apt install libc6-dev/stable
-#           Selected version '2.36-9+deb12u1' (Debian:12.1/stable [amd64]) for 'libc6-dev'
-#           Some packages could not be installed. This may mean that you have
-#           requested an impossible situation or if you are using the unstable
-#           distribution that some required packages have not yet been created
-#           or been moved out of Incoming.
-#           The following information may help to resolve the situation:
-#           The following packages have unmet dependencies:
-#            libc6-dev : Depends: linux-libc-dev but it is not installable
-#                        Depends: libcrypt-dev but it is not installable
-#                        Depends: libnsl-dev but it is not installable
-#           E: Unable to correct problems, you have held broken packages.
-#
-#           root@hera:/# apt install libc6-dev -t stable
-#           Package libc6-dev is not available, but is referred to by another package.
-#           This may mean that the package is missing, has been obsoleted, or
-#           is only available from another source
-#           However the following packages replace it:
-#             rpcsvc-proto libcrypt-dev libnsl-dev
-#
-#           E: Package 'libc6-dev' has no installation candidate
-#
-# This is Good Enough for the "*-dev" case, though.
-# It is also useful as defence-in-depth against libvte-1-2 becoming libvte-3-4.
-# Because we can glob in apt_preferences, we can denylist "libvte-*" easily.
-# ----------------------------------------------------------------------
-#
-# IDEs (not comprehensive)
-# FIXME: not updated for Debian 12.
+ golang-go,
+ golang-1.24-go,
+ golang-1.25-go,
+ golang-1.26-go,
+# • Includes IDEs (not comprehensive)
+# • groovy provides groovyConsole, a basic REPL and text editor
  geany,
- devhelp,
+ pkgconf,
+ codelite, codelite-plugins,
+ wx-common,
+ devhelp, manuals,
  gnome-devel,
+ d-spy, dspy-common,
+ dconf-editor,
  gnome-builder,
- glade,
+ sysprof, libsysprof-6-6, libsysprof-6-modules,
+ gtk-doc-tools,
+ meson, muon-meson,
+ wxglade,
  gnome-api-docs,
- manpages-dev,
- lazarus-ide,
- kdevelop,
- gambas3,
  eric,
- spyder,
- jupyter-core,
- jypyter-server,
- python3-pandas,
- thonny,
  valinor,
  idle,
- idle3,
  pyzo,
  faustworks,
-# groovy provides groovyConsole, a basic REPL and text editor.
  groovy,
-# $ aptitude search -F ' %p,' '?tag(devel::ide)'
-# FIXME: some of these are commented out -- why?
- anjuta,
- anjuta-common,
  bpython,
- codeblocks-dev,
- codelite,
-#coqide,
- eric,
- fp-ide,
- geany,
- gnome-builder,
- idle,
- kdevelop,
  ktechlab,
-#kturtle,
- lazarus,
- lazarus-ide,
- lazarus-ide-gtk2,
-#puredata,
  qtcreator,
- qtcreator-doc,
  sbcl,
-#sludge-devkit,
- spyder,
-#squeak-vm,
  tkcon,
- xwpe,
- yforth,
+ pforth,
+ gforth,
+ pipx,
+ python3-pip, python3-pip-whl,
+ spyder,
  yorick,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(lazarus~|gambas~|pandas~|fpc)' | fmt -w132"
+ fp-compiler, fp-compiler-3.2.2, fp-docs, fp-docs-3.2.2, fp-ide, fp-ide-3.2.2, fp-units-base, fp-units-base-3.2.2, fp-units-db,
+ fp-units-db-3.2.2, fp-units-fcl, fp-units-fcl-3.2.2, fp-units-fv, fp-units-fv-3.2.2, fp-units-gfx, fp-units-gfx-3.2.2,
+ fp-units-gtk2, fp-units-gtk2-3.2.2, fp-units-math, fp-units-math-3.2.2, fp-units-misc, fp-units-misc-3.2.2, fp-units-multimedia,
+ fp-units-multimedia-3.2.2, fp-units-net, fp-units-net-3.2.2, fp-units-rtl, fp-units-rtl-3.2.2, fp-units-wasm, fp-units-wasm-3.2.2,
+ fp-utils, fp-utils-3.2.2, fpc, fpc-3.2.2, fpc-source, fpc-source-3.2.2, gambas3, gambas3-devel, gambas3-examples, gambas3-gb-args,
+ gambas3-gb-cairo, gambas3-gb-chart, gambas3-gb-clipper, gambas3-gb-clipper2, gambas3-gb-complex, gambas3-gb-compress,
+ gambas3-gb-compress-bzlib2, gambas3-gb-compress-zlib, gambas3-gb-compress-zstd, gambas3-gb-crypt, gambas3-gb-data, gambas3-gb-db,
+ gambas3-gb-db-form, gambas3-gb-db-mysql, gambas3-gb-db-odbc, gambas3-gb-db-postgresql, gambas3-gb-db-sqlite3, gambas3-gb-db2,
+ gambas3-gb-db2-form, gambas3-gb-db2-mysql, gambas3-gb-db2-odbc, gambas3-gb-db2-postgresql, gambas3-gb-db2-sqlite3,
+ gambas3-gb-dbus, gambas3-gb-dbus-trayicon, gambas3-gb-desktop, gambas3-gb-desktop-x11, gambas3-gb-eval-highlight,
+ gambas3-gb-form, gambas3-gb-form-dialog, gambas3-gb-form-editor, gambas3-gb-form-htmlview, gambas3-gb-form-mdi,
+ gambas3-gb-form-print, gambas3-gb-form-stock, gambas3-gb-form-terminal, gambas3-gb-gmp, gambas3-gb-gsl, gambas3-gb-gtk3,
+ gambas3-gb-gtk3-opengl, gambas3-gb-gtk3-wayland, gambas3-gb-gtk3-webview, gambas3-gb-gtk3-x11, gambas3-gb-gui, gambas3-gb-hash,
+ gambas3-gb-highlight, gambas3-gb-httpd, gambas3-gb-image, gambas3-gb-image-effect, gambas3-gb-image-imlib, gambas3-gb-image-io,
+ gambas3-gb-inotify, gambas3-gb-jit, gambas3-gb-libxml, gambas3-gb-logging, gambas3-gb-map, gambas3-gb-markdown,
+ gambas3-gb-media, gambas3-gb-media-form, gambas3-gb-memcached, gambas3-gb-mime, gambas3-gb-mysql, gambas3-gb-ncurses,
+ gambas3-gb-net, gambas3-gb-net-curl, gambas3-gb-net-pop3, gambas3-gb-net-smtp, gambas3-gb-openal, gambas3-gb-opengl,
+ gambas3-gb-opengl-glsl, gambas3-gb-opengl-glu, gambas3-gb-opengl-sge, gambas3-gb-openssl, gambas3-gb-option, gambas3-gb-pcre,
+ gambas3-gb-pdf, gambas3-gb-poppler, gambas3-gb-qt6, gambas3-gb-qt6-ext, gambas3-gb-qt6-opengl, gambas3-gb-qt6-wayland,
+ gambas3-gb-qt6-webview, gambas3-gb-qt6-x11, gambas3-gb-report, gambas3-gb-report2, gambas3-gb-scanner, gambas3-gb-sdl2,
+ gambas3-gb-sdl2-audio, gambas3-gb-settings, gambas3-gb-signal, gambas3-gb-term, gambas3-gb-term-form, gambas3-gb-util,
+ gambas3-gb-util-web, gambas3-gb-v4l, gambas3-gb-vb, gambas3-gb-web, gambas3-gb-web-feed, gambas3-gb-web-form, gambas3-gb-web-gui,
+ gambas3-gb-xml, gambas3-gb-xml-html, gambas3-gb-xml-rpc, gambas3-gb-xml-xslt, gambas3-ide, gambas3-runtime, gambas3-scripter,
+ lazarus, lazarus-4.6, lazarus-doc, lazarus-doc-4.6, lazarus-ide, lazarus-ide-4.6, lazarus-ide-gtk3, lazarus-ide-gtk3-4.6,
+ lazarus-ide-qt5, lazarus-ide-qt5-4.6, lazarus-src, lazarus-src-4.6, lcl, lcl-4.6, lcl-gtk3, lcl-gtk3-4.6, lcl-nogui,
+ lcl-nogui-4.6, lcl-qt5, lcl-qt5-4.6, lcl-units, lcl-units-4.6, lcl-utils, lcl-utils-4.6, python-pandas-doc, python3-geopandas,
+ python3-pandas, python3-pandas-flavor, python3-pandas-lib, python3-sklearn-pandas, r-cran-fpc,
 # Version control tools (not comprehensive)
 # FIXME: not updated for Debian 12.
  git,
@@ -1396,245 +964,26 @@ Conflicts:
 # Debuggers (not comprehensive)
 # FIXME: not updated for Debian 12.
  god,
-# As at Debian 11, python2 is ONLY supported for building packages.
-# Since inmates should never do this, it is safe & reasonable to block python2 outright.
- python-is-python2,
- python2,
- python2-minimal,
- python2.7-minimal,
- libpython2.7,
- libpam-python,
- python-dev-is-python2,
-# While I'm at it, also block some obviously-dev-only python packages.
-# Not removing e.g. python3-distutils because stuff actually needs that.
- 2to3,
- python3-lib2to3,
- python3-dev,
- python3-devpi-common,
- python3-venv,
- pipx,
- python3-pip,
- python-dev-is-python3,
-# $ apt-file search -l bin/dh_ | grep -vFw -e python3-numpy -e xml-core -e perl-openssl-defaults | sed 's/.*/ &,/'
-# ...except python3-numpy (for solarwolf)
-# ...except xml-core (for dia)
+# Shitlist everything that provides bin/dh_*
+# ...except python3-numpy-dev (for singularity game)
+# ...except xml-core (for polkit et al)
 # ...except perl-openssl-defaults (for gnucash)
-#
 # AFAICT perl-openssl-defaults does two jobs:
 # 1. at install time, it just aliases libssl1.1 (as here); and
 # 2. at build time, it provides dh_perl_openssl.
-# We do not care about (2), but it's not spooky enough to bother spoofing.
- apache2-dev,
- autotools-dev,
- bash-completion,
- cli-common-dev,
- click-dev,
- cme,
- config-package-dev,
- debhelper,
- dh-acc,
- dh-ada-library,
- dh-apparmor,
- dh-autoreconf,
- dh-buildinfo,
- dh-cmake,
- dh-consoledata,
- dh-coq,
- dh-cruft,
- dh-di,
- dh-dist-zilla,
- dh-dkms,
- dh-elpa,
- dh-fortran-mod,
- dh-golang,
- dh-linktree,
- dh-lisp,
- dh-lua,
- dh-make,
- dh-nodejs,
- dh-nss,
- dh-ocaml,
- dh-octave,
- dh-octave-autopkgtest,
- dh-perl6,
- dh-php,
- dh-puredata,
- dh-python,
- dh-r,
- dh-raku,
- dh-rebar,
- dh-runit,
- dh-strip-nondeterminism,
- dh-sysuser,
- dh-vim-addon,
- dh-virtualenv,
- dh-xsp,
- dictionaries-common-dev,
- doxygen,
- gem2deb,
- germinate,
- gnome-pkg-tools,
- gnustep-make,
- gobject-introspection,
- haskell-devscripts-minimal,
- kodi-addons-dev,
- libdbi-perl,
- libgstreamer1.0-dev,
- libimager-perl,
- libva-dev,
- libxine2-dev,
- mkdocs,
- mozilla-devscripts,
- nginx-dev,
- pdl,
- pidgin-dev,
- pkg-kde-tools,
- pkg-php-tools,
- postgresql-server-dev-all,
- ppp-dev,
- pyppd,
- python3-ply,
- python3-sip-dev,
- quilt,
- scour,
- sphinx-common,
- tex-common,
- uwsgi-dev,
- vagrant,
- vdr-dev,
- xserver-xorg-dev,
- yorick-dev,
- zathura-dev,
-# Noticed this at the same time (cpan2deb)...
- pypi2deb,
- dh-make-perl,
-# Noticed this one at the same time...
-# NOTE: dracut needs pkg-config (WTF, why?)
- pkg-config,
- pkgconf,
-# $ apt-file search --package-only usr/src
- acpi-call-dkms,
- adv-17v35x-dkms,
- apfs-dkms,
- bazel-bootstrap-source,
- bbswitch-dkms,
- bbswitch-source,
- bf-utf-source,
- binutils-source,
- bluez-source,
- broadcom-sta-dkms,
- broadcom-sta-source,
- bsh-src,
- castle-game-engine-src,
- cloop-src,
- dahdi-dkms,
- dahdi-source,
- ddcci-dkms,
- digimend-dkms,
- dm-writeboost-dkms,
- dpdk-kmods-dkms,
- dynare-matlab,
- evdi-dkms,
- falcosecurity-scap-dkms,
- gcc-11-source,
- gcc-12-source,
- gcc-arm-none-eabi-source,
- gdb-source,
- glibc-source,
- google-mock,
- googletest,
- gost-crypto-dkms,
- iptables-netflow-dkms,
- jool-dkms,
- langford-dkms,
- leds-alix-source,
- libgtest-dev,
- libhalide14-0-dev,
- liblzf-dev,
- libpython3.11-dev,
- librem-ec-acpi-dkms,
- libxcrypt-source,
- lime-forensics-dkms,
- linux-config-6.1,
- linux-config-6.4,
- linux-headers-6.1.0-10-amd64,
- linux-headers-6.1.0-10-cloud-amd64,
- linux-headers-6.1.0-10-common,
- linux-headers-6.1.0-10-common-rt,
- linux-headers-6.1.0-10-rt-amd64,
- linux-headers-6.1.0-11-amd64,
- linux-headers-6.1.0-11-cloud-amd64,
- linux-headers-6.1.0-11-common,
- linux-headers-6.1.0-11-common-rt,
- linux-headers-6.1.0-11-rt-amd64,
- linux-headers-6.1.0-9-amd64,
- linux-headers-6.1.0-9-cloud-amd64,
- linux-headers-6.1.0-9-common,
- linux-headers-6.1.0-9-common-rt,
- linux-headers-6.1.0-9-rt-amd64,
- linux-headers-6.4.0-0.deb12.2-amd64,
- linux-headers-6.4.0-0.deb12.2-cloud-amd64,
- linux-headers-6.4.0-0.deb12.2-common,
- linux-headers-6.4.0-0.deb12.2-common-rt,
- linux-headers-6.4.0-0.deb12.2-rt-amd64,
- linux-kbuild-6.1,
- linux-kbuild-6.4.0-0.deb12.2,
- linux-source-6.1,
- linux-source-6.4,
- linux-support-6.1.0-10,
- linux-support-6.1.0-11,
- linux-support-6.1.0-9,
- linux-support-6.4.0-0.deb12.2,
- lttng-modules-dkms,
- mate-submodules-source,
- matlab-gdf,
- matlab-zmat,
- mono-source,
- nat-rtsp-dkms,
- newlib-source,
- nvidia-fs-dkms,
- nvidia-kernel-dkms,
- nvidia-kernel-source,
- nvidia-open-kernel-dkms,
- nvidia-open-kernel-source,
- nvidia-tesla-470-kernel-dkms,
- nvidia-tesla-470-kernel-source,
- nvidia-tesla-kernel-dkms,
- nvidia-tesla-kernel-source,
- ocaml-source,
- openafs-modules-dkms,
- openafs-modules-source,
- openrazer-driver-dkms,
- openvpn-dco-dkms,
- openvswitch-source,
- paho.mqtt.c-examples,
- pocl-source,
- propellor,
- python3-cxx-dev,
- r8125-dkms,
- r8168-dkms,
- rapiddisk-dkms,
- rtpengine-kernel-dkms,
- rust-src,
- selinux-policy-src,
- tp-smapi-dkms,
- ubertooth-firmware-source,
- uclibc-source,
- uwsgi-src,
- v4l2loopback-dkms,
- v4l2loopback-source,
- vpb-driver-source,
- vpoll-dkms,
- wabt,
- west-chamber-dkms,
- west-chamber-source,
- xorg-server-source,
- xtables-addons-dkms,
- xtables-addons-source,
- xtrx-dkms,
- zfs-dkms,
-# Holy shit, after all that, "make" was still allowed???
-# FIXME: not updated for Debian 12.
+# We do not care about (2), but it is not spooky enough to bother spoofing.
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --aptopt=/etc/apt/apt.conf.d/50apt-file.conf --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG apt-file search --package-only bin/dh_  | grep -vFx -e xml-core -e perl-openssl-defaults -e python3-numpy-dev | sed "s/.*/ &,/" | fmt -w132'
+ apache2-dev, autotools-dev, bash-completion, cli-common-dev, click-dev, cme, config-package-dev, debhelper, dh-acc,
+ dh-ada-library, dh-apparmor, dh-autoreconf, dh-builtusing, dh-cmake, dh-consoledata, dh-coq, dh-cruft, dh-debputy,
+ dh-di, dh-dist-zilla, dh-dkms, dh-dlopenlibdeps, dh-doc-privacy, dh-elpa, dh-fortran, dh-golang, dh-haskell, dh-linktree,
+ dh-lisp, dh-lua, dh-make, dh-nodejs, dh-nss, dh-ocaml, dh-octave, dh-octave-autopkgtest, dh-php, dh-puppet, dh-puredata,
+ dh-python, dh-r, dh-raku, dh-rebar, dh-runit, dh-setup-copyright, dh-shell-completions, dh-strip-nondeterminism, dh-sysuser,
+ dh-user-session-migration, dh-vim-addon, dh-virtualenv, dictionaries-common-dev, doxygen, gem2deb, germinate, gnome-pkg-tools,
+ gnulib, gnustep-make, gobject-introspection-bin, haskell-devscripts-minimal, libdbi-perl, libgrantlee5-dev, libgstreamer1.0-dev,
+ libimager-perl, libva-dev, libvarnishapi-dev, libxine2-dev, mkdocs, mono-devel, nginx-dev, pdl, pidgin-dev, pkg-kde-tools,
+ pkg-php-tools, postgresql-common-dev, ppp-dev, pyppd, python3-ply, quilt, scour, sphinx-common, tex-common, uwsgi-dev,
+ vdr-dev, xserver-xorg-dev, yorick-dev, zathura-dev,
+# Shitlist make and similar replacements
  make,
  automake,
  autoconf,
@@ -1647,147 +996,51 @@ Conflicts:
  acr,
  soong, mini-soong,
  yotta,
-# Other than bash and ash, ?section(shells) aren't inherently bad, but
-# anything explicitly depending on them is almost certainly a Bad Thing that we Do Not Want.
-# $ aptitude search -F ' %p,' '?section(shells) ?not(?name(^[bd]ash$))'
- ash,
- autojump,
- bash-completion,
- bash-static,
- bats,
- busybox-static,
- cleo,
- csh,
- elvish,
- fdclone,
- fish,
- fish-common,
- fizsh,
- ksh,
- ksh93u+m,
- mksh,
- mono-csharp-shell,
- posh,
- rc,
- rush,
- sash,
- screenie,
- tcsh,
- xonsh,
- yash,
- zgen,
- zplug,
- zsh,
- zsh-antigen,
- zsh-autosuggestions,
- zsh-common,
- zsh-static,
- zsh-syntax-highlighting,
-# Block ?name(firmware) and ?section(firmware) for things that we definite DO NOT want.
-# e.g. broadcom bluetooth drivers.
-# This stanza is generated by hand.
- arm-trusted-firmware-tools,
- crust-firmware,
- grub-firmware-qemu,
- bladerf-firmware-fx3,
- dahdi-firmware-nonfree,
- gnome-firmware,
- firmware-microbit-micropython-doc,
- nxt-firmware,
- sigrok-firmware-fx2lafw,
- isight-firmware-tools,
- firmware-b43-installer,
- firmware-b43legacy-installer,
- atmel-firmware,
- bluez-firmware,
- firmware-ast,
- firmware-atheros,
- firmware-bnx2,
- firmware-bnx2x,
- firmware-brcm80211,
- firmware-cavium,
-#firmware-intel-sound,
- firmware-ipw2x00,
- firmware-ivtv,
- firmware-libertas,
- firmware-myricom,
- firmware-netronome,
- firmware-netxen,
- firmware-nvidia-gsp,
- firmware-nvidia-tesla-gsp,
- firmware-qcom-soc,
- firmware-qlogic,
- firmware-realtek-rtl8723cs-bt,
- firmware-samsung,
- firmware-siano,
-#firmware-sof-signed,
- firmware-ti-connectivity,
- firmware-zd1211,
- hackrf-firmware,
- firmware-ath9k-htc,
- firmware-tomu,
- raspi-firmware,
- firmware-qcom-media,
- dns323-firmware-tools,
- firmware-microbit-micropython,
- ubertooth-firmware,
- ubertooth-firmware-source,
- alsa-firmware-loaders,
- midisport-firmware,
- hdmi2usb-fx2-firmware,
+ pypi2deb,
+ dh-make-perl,
+ cmake,
+# Note: ?section(shells) is now shitlisted elsewhere, in customize10-check-for-bad-debs.py
+# Note: ?section(firmware) is now shitlisted elsewhere, in customize10-check-for-bad-debs.py
 ## Useless & confusing menu items SHOULD be hidden (#30257)
 ## ========================================================
 ## Useless & confusing "under the hood" files MAY be removed
 ## =========================================================
-# FIXME: java-wrappers depends on dpkg.
-#        https://github.com/cyberitsolutions/bootstrap2020/blob/main/B20/D12/templates/PrisonPC/hooks/customize80-purge-bad-packages.py
-#        could fix this by simply replacing "$(dpkg --print-architecture)" with "amd64".
-#        This is only useful for 47 apps total, so blacklisting for now.
-#        Of those 47, only these are interesting:
-#          * Anno 1600 clone  https://freecol.org/
-#          * Room planner     https://www.sweethome3d.com/
-#          * Mind Map         https://freeplane.org/
-#        They haven't even been reviewed yet, because fuck it.
- java-wrappers,
 ## sysvinit compatibility MAY be removed
 ## =====================================
 ## Inmates SHOULD NOT be able to make screenshots
 ## ==============================================
-## https://alloc.cyber.com.au/task/task.php?taskID=30713
-# NOTE: staff need xfce4-screenshoter.
-# x11-apps provides "xwd" screenshot tool.
-# FIXME: not updated for Debian 12.
- scrot,
- x11-apps,
- gnome-screenshot,
- gtk-vector-screenshot,
+# https://alloc.cyber.com.au/task/task.php?taskID=30713
+# Notes:
+#  • staff need xfce4-screenshoter
+#  • staff need sound-juicer → gstreamer1.0-plugins-good → libdv4 (libdv4t64)
+#  • x11-apps provides "xwd" screenshot tool
  deepin-screenshot,
  fbcat,
  flameshot,
- kde-spectacle,
- ksnip,
- screengrab,
- mirage,
- screenfetch,
- kazam,
  gkrellshoot,
+ gnome-screenshot,
  grim,
  grimshot,
+ gtk-vector-screenshot,
+ kazam,
+ kde-spectacle,
+ ksnip,
  maim,
  mate-utils,
-Architecture: all
-Description: conflict with CANTHAPPEN packages
- Some packages should NEVER be installed (e.g. terminal emulators).
- Sometimes updates cause apt to start installing such a package.
- When this happens, the build should abort, so a human can investigate.
- .
- Note that this is different from a prisonpc-ersatz-* package.
- Ersatz packages are where we HAVE DECIDED the best option is to lie to apt.
- This package is for things where we HAVEN'T DECIDED yet.
- .
- One easy way to test for this is to ask for task-xfce-desktop, which
- should fail due to a conflict relating to X terminal emulators.
- .
- Most bad packages can be banned for everyone (this package).
- A few things inmates MUST NOT have, but staff MUST have.
- That is done in prisonpc-bad-package-conflicts-inmates.
+ mirage,
+ screenfetch,
+ screengrab,
+ scrot,
+ x11-apps,
+ gnome-shell-extension-screenshot-window-sizer,
+ shutter,
+ python3-pyscreeze,
+ ale,
+ qvidcap,
+ entangle,
+ libmjpegutils-2.2-0,
+ motion,
+ recordmydesktop,
+ cutycapt,
+# mmdebstrap forky /dev/null http://localhost:3142/deb.debian.org/debian --components=main,contrib,non-free,non-free-firmware --quiet --customize-hook='APT_CONFIG=$MMDEBSTRAP_APT_CONFIG HOME=$1/root '"aptitude search --disable-columns -F ' %p,' '?not(?name(-dev$)) ?source-package(xawtv)' | fmt -w132"
+ alevtd, fbtv, pia, radio, scantv, streamer, ttv, v4l-conf, webcam, xawtv, xawtv-plugin-qt, xawtv-plugins, xawtv-tools,

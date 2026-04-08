@@ -1,9 +1,30 @@
+
 Explanation: use VLC with screenshot support disabled (inmate only -- staff need sout for dvd ripping)
 Package: src:vlc
 Pin: release o=Cyber
 Pin-Priority: 500
 
 Explanation: denylist package (supplements prisonpc-bad-package-conflicts-inmates, can glob, cannot virtual packages)
-Package: libvte-* libgtksourceview-*
+ FIXME: inkscape → libgtksourceview-4-0 (all users)
 Pin: version *
-Pin-Priority: -1
+Pin-Priority: -7994
+Package:
+ src:xfce4-terminal
+ src:vte
+ src:vte2.91
+ src:xfce4-terminal
+ src:mousepad
+ src:gtksourceview3
+ src:gtksourceview4
+ src:gtksourceview5
+ src:xfce4-screenshooter
+ src:ntfs-3g
+ src:libburn
+ gvfs-backends
+ src:fuse
+ src:fuse3
+ src:qemu
+ src:spice-vdagent
+ src:gphoto2
+ src:libmtp
+ libavahi-glib1
