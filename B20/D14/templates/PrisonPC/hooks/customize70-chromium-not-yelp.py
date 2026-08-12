@@ -82,6 +82,13 @@ def packages():
             for line in stdout.splitlines()}
 
 
+# Work around https://bugs.debian.org/1144896
+for path in (args.chroot_path / 'usr/share/help').glob('**/**/sound-juicer/index.docbook'):
+    path.write_text(path.read_text()
+                    .replace('<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="legal.xml"/>', '')  # everything else
+                    .replace('<xi:include href="legal.xml" xmlns:xi="http://www.w3.org/2001/XInclude"/>', ''))  # /C/
+
+
 # To a first approximation, /usr/share/help is ONLY used by gnome-games.
 # To a first approximation, /usr/share/doc/HTML/ is ONLY used by KDE apps.
 # FIXME: --xinclude was enough to fix docbook, but not mallard.
@@ -111,7 +118,7 @@ if search_dirs:
     subprocess.check_call([
         'chroot', args.chroot_path,
         'find', '-O3', *search_dirs, '-xdev',
-        '-name', 'index.docbook', '-delete',
+        '-name', 'index.docbook', '-delete', ',',
         '-name', '*.xml', '-delete', ',',
         '-name', '*.page', '-delete'])
 
