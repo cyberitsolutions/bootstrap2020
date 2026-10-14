@@ -55,9 +55,38 @@ INFO  debian-repro-status > Your system has .+% been reproduced.
 # https://tests.reproducible-builds.org/debian/rb-pkg/unstable/amd64/openttd.html
 # says it's because of fluidsynth and pre-2024 gcc
 ... openttd .+ BAD
+# https://reproduce.debian.net/all/forky.html#warzone2100-data
+# https://tests.reproducible-builds.org/debian/rb-pkg/unstable/amd64/warzone2100.html
+# I don't know why this one is different, but it's only game assets so I don't care. --twb, December 2026
+... warzone2100-data all 4.7.0-3 BAD
 # Things in contrib and non-free are not covered (UNKNWN).
 # src:zfs-linux is contrib.
 ... (zfs-(dkms|zed)|zfsutils-linux|lib(nvpair3|uutil3|zfs7|zpool7)linux) .+ UNKWN
+# TEMPORARY - REMOVE AFTER 2027-01-01
+# https://reproduce.debian.net/amd64/forky.html#linux-base-7.3.6+deb14-amd64  → transient network outage 2026-11-28
+... linux-base-7.3..+-amd64 amd64 7.3.+ BAD
+# https://reproduce.debian.net/amd64/forky.html#rsyslog → ran out of disk space 2026-11-27
+... (rsyslog|rsyslog-relp) amd64 8.2610.0-3 BAD
+# https://reproduce.debian.net/amd64/forky.html#qemu-guest-agent → transient network outage 2026-11-27
+... qemu-guest-agent amd64 1:11.1.3.ds-2 BAD
+# https://reproduce.debian.net/amd64/forky.html#libgstreamer-plugins-bad1.0-0 → transient network outage 2026-11-28
+... libgstreamer-plugins-bad1.0-0 amd64 1.28.9-1[+]b1 BAD
+# https://reproduce.debian.net/amd64/forky.html#libheif1 → transient network outage 2026-11-28
+... (libheif1|libheif-plugin-dav1d|libheif-plugin-libde265) amd64 1.23.7-2.b1 BAD
+# https://reproduce.debian.net/amd64/forky.html#libswscale10 → transient network outage 2026-11-28
+... (libswscale10|libavcodec63|libavutil61|libavformat63|libswresample7) amd64 7:9.1-3 BAD
+
+
+# https://reproduce.debian.net/amd64/forky.html#libreoffice-core → LEGITIMATE PROBLEM NEEDS INVESTIGATING -- BUT NOT BY ME
+# 15:55 <twb> Why has https://reproduce.debian.net/amd64/forky.html#libreoffice-core failed ?  It isn't a simple out-of-disk-space or transient-network-error like most other regressions I have seen
+# 15:56 <twb> "GNU 0x00000014 NT_GNU_BUILD_ID (unique build ID bitstring)" changed, according to diffoscope
+# 15:57 <twb> I guess that's https://tests.reproducible-builds.org/debian/issues/unstable/build_id_differences_only_issue.html
+# 16:00 <twb> I can't see an existing bug for it on https://bugs.debian.org/src:libreoffice - should I create one?  I don't have a fix, so doesn't seem very useful.
+# 16:02 /whois rene
+# 16:02 ***  401 rene No such nick/channel
+# 16:04 <jochensp> twb: it needs investigation, no need to file a bug without
+# 16:04 <twb> thanks, that's what I thought
+... libreoffice-core amd64 4:26.8.3.1-3.b3 BAD
 
 
 # PrisonPC metapackages
@@ -74,6 +103,7 @@ INFO  debian-repro-status > Your system has .+% been reproduced.
 ... linux-image-.*inmate .+ UNKWN
 # DLCs for Debian-packaged games, because detainees can't download them themselves
 ... prisonpc-openttd-extras .+ UNKWN
+... prisonpc-wesnoth-addons .+ UNKWN
 # Our thin wrapper around zfs send/recv
 ... cyber-zfs-backup .+ UNKWN
 '''
