@@ -2,5 +2,15 @@
 # https://bugs.debian.org/929923
 # https://alloc.cyber.com.au/task/task.php?taskID=33383
 # UPDATE: this is still needed as at Debian 12 / LibreOffice 7.5.5.
+# UPDATE: this is still needed as at Debian 14:
+#         mythes-en-au is from OpenOffice 2006;
+#         mythes-en-* is from LibreOffice 2026.
+#         mythes-en-us provides th_en_US_v2.dat.
+# A simple test is to (as a fresh factory-reset user),
+# open lowriter and write "Parsi in the the spring is ineffable", seeing:
+# a red wobbly underline on "Parsi" (suggesting "Paris" on right-click), and
+# a blue wobbly underline on "the the" (suggesting "the" on right-click), and
+# a "Synonyms>..." option when you right-click on "ineffable".
+# The last one is the one this symlink requires.
 name = "usr/share/mythes/th_en_AU_v2.dat"
 linkpath = "th_en_US_v2.dat"
