@@ -1,9 +1,9 @@
-prisonpc-warzone2100-addons (14.4) forky; urgency=medium
+prisonpc-warzone2100-extras (14.4) forky; urgency=medium
 
   * New upstream database; new script to handle it.
   * Instead of curating a list, download everything (<100MB total).
   * Drop obsolete hack warzone2100-addon-fix.
-  * Name .deb consistently with other packages (-addons not -extras).
+  * Name .deb consistently with other packages (-extras not -addons).
 
  -- Trent W. Buck <trentbuck@gmail.com>  Thu, 26 Nov 2026 19:51:47 +1100
 
