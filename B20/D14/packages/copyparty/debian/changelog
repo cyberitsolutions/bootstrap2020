@@ -1,3 +1,10 @@
+copyparty (1.20.28-0~PrisonPC4) forky; urgency=medium
+
+  * Churn to avoid known issue
+    https://github.com/9001/copyparty/security/advisories/GHSA-6442-xff5-p6c9
+
+ -- Trent W. Buck <trentbuck@gmail.com>  Fri, 27 Nov 2026 15:57:21 +1100
+
 copyparty (1.20.26-0~PrisonPC3) unstable; urgency=medium
 
   * Churn to avoid known issue in xvol flag (which PrisonPC does not use).
