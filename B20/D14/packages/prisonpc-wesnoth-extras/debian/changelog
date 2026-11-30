@@ -1,3 +1,13 @@
+prisonpc-wesnoth-addons (14.6) forky; urgency=medium
+
+  * Add Depends for all first-party campaigns
+    See ./control for discussion.
+  * Two DLCs are 404s today, I just commented them out.
+    I did not bother to do a full run of new DLCs, because
+    D12bpo and D14 are both Wesnoth 1.18 currently.
+
+ -- Trent W. Buck <trentbuck@gmail.com>  Mon, 30 Nov 2026 13:48:47 +1100
+
 prisonpc-wesnoth-addons (12.5) bookworm; urgency=medium
 
   * Someone made Wesnoth 1.18 available as a Debian 12 Backport.

@@ -26,6 +26,28 @@ Depends: ${misc:Depends},
  wesnoth (>= 1:1.18~),
  wesnoth (<< 1:1.20~),
  wesnoth-music,
+# In Debian 12, "wesnoth" hard-Depends all built-in campaigns.
+# In Debian 13+, "wesnoth" soft-Recommends all built-in campaigns.
+# Since PrisonPC builds opt-out of Recommends, we must
+# Depends all built-in campaigns here.
+# Unlike wesnoth-music they only have versioned names.
+ wesnoth-1.18-did,
+ wesnoth-1.18-dm,
+ wesnoth-1.18-dw,
+ wesnoth-1.18-ei,
+ wesnoth-1.18-httt,
+ wesnoth-1.18-low,
+ wesnoth-1.18-l,
+ wesnoth-1.18-nr,
+ wesnoth-1.18-sof,
+ wesnoth-1.18-sota,
+ wesnoth-1.18-sotbe,
+ wesnoth-1.18-thot,
+ wesnoth-1.18-trow,
+ wesnoth-1.18-tsg,
+ wesnoth-1.18-ttb,
+ wesnoth-1.18-utbs,
+ wesnoth-1.18-wof,
 Enhances: wesnoth
 Architecture: all
 Description: Wesnoth addons
