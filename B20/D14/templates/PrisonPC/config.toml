@@ -520,7 +520,7 @@ deb_good_regexps = [
     # Staff things
     # ============
     # We allow these here for everyone.
-    # They should then be blocked again by templtes/PrisonPC-inmates stuff.
+    # They should then be blocked again by templates/PrisonPC-inmates stuff.
     # --twb, April 2026
     # FIXME: could we put these "but allow for staff" rules ONLY in the staff template?
     # gvfs-backends → <all of these, sigh> (goa = gnome online accounts)
