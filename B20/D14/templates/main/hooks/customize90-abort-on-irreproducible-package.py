@@ -62,7 +62,12 @@ INFO  debian-repro-status > Your system has .+% been reproduced.
 # TEMPORARY - REMOVE AFTER 2027-01-01
 # <twb> "cannot write (No space left on device)" in https://reproduce.debian.net/amd64/api/v1/builds/296926/log
 # <jochensp> twb: yes, we know
-... linux-base-7.2..+-amd64 amd64 7.2.+ BAD
+... linux-base-7.3..+-amd64 amd64 7.3.+ BAD
+... rsyslog amd64 8.2610.0-3 BAD
+... rsyslog-relp amd64 8.2610.0-3 BAD
+... warzone2100-data all 4.7.0-3 BAD
+# https://reproduce.debian.net/amd64/api/v1/builds/313677/log
+... libgstreamer-plugins-bad1.0-0 amd64 1.28.9-1[+]b1 BAD
 
 # PrisonPC metapackages
 ... (prisonpc-ersatz.*|prisonpc-bad-package-conflicts-.+|fonts-prisonpc.*) .+ UNKWN
@@ -76,6 +81,7 @@ INFO  debian-repro-status > Your system has .+% been reproduced.
 ... linux-image-.*inmate .+ UNKWN
 # DLCs for Debian-packaged games, because detainees can't download them themselves
 ... prisonpc-openttd-extras .+ UNKWN
+... prisonpc-wesnoth-addons .+ UNKWN
 # Our thin wrapper around zfs send/recv
 ... cyber-zfs-backup .+ UNKWN
 '''
