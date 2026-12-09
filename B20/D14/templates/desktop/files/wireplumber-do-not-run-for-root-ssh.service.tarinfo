@@ -1,2 +1,0 @@
-name = "etc/systemd/user/wireplumber.service.d/do-not-run-for-root-ssh.conf"
-mode = 292
