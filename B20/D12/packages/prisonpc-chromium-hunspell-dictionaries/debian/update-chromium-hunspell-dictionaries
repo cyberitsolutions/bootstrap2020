@@ -1,4 +1,9 @@
 #!/bin/sh
+# FIXME: In Debian 14 SOE, this dir contains only symlinks.
+#        When migrating from D12 to D14 SOE, it just works.
+#        When migrating from D14 to D12 SOE,
+#        cp refuses to overwrite the symlink with a regular file.
+#        i.e. no spell checking on downgrade. --twb, Dec 2026
 umask go-rwx
 mkdir -p                                                      ~/.config/chromium/Dictionaries/
 cp -vudRT /usr/share/prisonpc-chromium-hunspell-dictionaries/ ~/.config/chromium/Dictionaries/

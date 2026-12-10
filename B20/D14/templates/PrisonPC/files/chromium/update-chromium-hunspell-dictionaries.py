@@ -7,9 +7,10 @@ If the file does not already exist, it downloads it from
 https://redirector.gvt1.com/edgedl/chrome/dict/xx-YY-10-1.bdic
 It ignores all proxy settings and tries to do this download directly.
 If this fails, you get no spell checking.
+(UPDATE: maybe it uses proxy settings, but without proxy auth?)
 
 Even if this worked, it would leak information about what languges the new user profile wants
-(e.g. Google knows which users want ar-PL and which users want he-IL).
+(e.g. Google knows which users want ar-PS and which users want he-IL).
 
 As at Debian 14, .bdic-formatted dictionaries are provided natively by Debian.
 So we simply need to make sure these files are linked from where
@@ -37,11 +38,35 @@ Example:
     ~/.config/chromium/Dictionaries/en-US-10-1.bdic
         -> /usr/share/hunspell-bdic/en_US.bdic
 
+History of version bumps within chromium:
+
+    Chromium 57+ uses en-XX-7-1.bdic.
+    Chromium 64+ uses en-XX-8-0.bdic.
+    See also https://crbug.com/796748.
+    Chromium 90 in Debian 10 uses en-XX-9-0.bdic.
+    Chromium 99 in Debian 11 uses en-XX-9-0.bdic
+    Chromium 102 in Debian 11 uses en-XX-10-1.bdic.
+    Chromium 114 in Debian 12 uses en-XX-10-1.bdic.
+    Chromium 156 in Debian 12/13/14 uses en-XX-10-2.bdic.
+
+I looked at detecting at compile time whether chromium expected a different file name.
+At this time the upstream source is here:
+
+    https://sources.debian.org/src/chromium/156.0.8078.129-1/components/spellcheck/common/spellcheck_common.cc?#L142
+    https://codesearch.debian.net/search?q=static+constexpr+LanguageVersion+kSpecialVersionString
+    https://codesearch.debian.net/search?q=GetVersionedFileName
+
+I believe the "-10-2" string from that source file is compiled into /usr/lib/chromium/chromium, a 300MB binary.
+But it is encoded in some way such that grep --text/strings/llvm-strings cannot find it.
+So we cannot easily detect at build time whether Google has bumped their dictionary version number.
 """
 
 import pathlib
 # this magic number comes from Chromium and rarely changes
-MAGIC_VERSION = '10-1'
+# FIXME: this is only valid for en-*;
+#        see GetVersionedFileName function in
+#        https://sources.debian.org/src/chromium/156.0.8078.129-1/components/spellcheck/common/spellcheck_common.cc
+MAGIC_VERSION = '10-2'
 src_dir = pathlib.Path('/usr/share/hunspell-bdic/')
 dst_dir = pathlib.Path('~/.config/chromium/Dictionaries').expanduser()
 dst_dir.mkdir(exist_ok=True, parents=True)
