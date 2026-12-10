@@ -1,6 +1,99 @@
 This is a summary of user-visible changes over time.
 
 ======================================================================
+ Changes in SOEs – Debian 14 beta (NOT RELEASED YET)
+======================================================================
+• New base OS release:
+
+  • New versions of OS, Kernel (6.12 → 7.3), Browser, Office, &c
+  • Necessary app replacements:
+
+    • Rubik's Cube (now browser-based)
+    • Periodic Table
+    • Metronome
+    • Tangrams
+    • Brain Trainer (now browser-based).
+    • Vector Image Editor (inkscape) temporarily removed.
+    • Rip a Music CD (staff-only)
+    • Arkanoid (Breakout)
+    • Image Viewer
+
+  • Updated PrisonPC DLC (game extras/addons) for:
+
+    • Transport Tycoon
+    • Endless Sky
+    • Warzone 2100
+
+  • New System-UI font (Adwaita Sans)
+
+• Security / hardening:
+
+  • Automatically abort build if any package stops being reproducible (defeats some supply-chain attacks).
+  • Automatically abort build if any kernel hardening check stops passing (safety net for operator error).
+  • Mail app (prayer) recompiled with latest C compiler & libraries, more unit hardening.
+  • Use GNU libc's nscd (not unscd).
+  • All SOEs now consistently use fq_codel (better perceived network speed).
+  • Tighter default umask.
+  • GUI SOEs now omit CLI login package (not just disable it).
+  • Refactor "never these drivers" safety net for inmate SOEs accidentally built with stock kernel.
+  • Refactor packages bans, significantly improving coverage & edit time.
+    These bans are a safety net to prevent accidentally shipping an
+    dangerous/unsupported package via an indirect dependency.
+
+  • Desktop SOEs explicitly drop support for AMD-brand CPUs and GPUs,
+    which have never been used in production.
+
+  • Fix bug where inmate kernel allow/deny driver list interpreted comments as code.
+    No undesirable drivers were ever shipped as a result of this bug.
+
+• Sending mail now works in boot test VMs.
+• Rip a Movie DVD (staff only) now better recognizes blank/unsupported DVDs.
+• Boot splash now shows PrisonPC chevron if no vendor logo is found.
+• Fix a couple of new delays during boot/login process.
+• Fix new bug where detainee could not switch between normal & high-contast icons.
+• KDE6 app user manuals now look better.
+• Drop obsolete SOEs (Datasafe 3, TBS-based TV appliances).
+• Drop obsolete documentation, workarounds, & in-house deb packages.
+• Drop storage quota support from pre-ZFS PrisonPC main server (circa 2024).
+• (INCOMPLETE) check that every single line in every single file
+  is still a) needed; and b) working.  Ballpark estimates:
+
+  • 80% continued working as-is,
+  • 10% failed with clear errors and were fixed,
+  • 5% failed silently (if not checked, would have been security issues), and
+  • 5% are obsolete and harmless and can be removed.
+
+
+
+======================================================================
+ Changes in SOEs December 2026 (since August 2026)
+======================================================================
+• Fix spellcheck in web browser.
+• Support upcoming noVNC websockets in PrisonPC Admin web UI.
+• Enable Extended Long Term Support (ELTS, Freexian).
+  This safety net is for debugging old SOEs;
+  production SOEs are not affected.
+
+
+
+======================================================================
+ Changes in SOEs August 2026 (since March 2026)
+======================================================================
+• Inmate kernel bumped to 6.12.95 (was 6.12.74)
+• Inmate kernel hardening increased (more integrity checks, needless drivers removed &c)
+• Drop unused app GnuCash until next year (reduced-security dependency webkit2gtk).
+• BUGFIX: libreoffice policy was not enforced correctly since February 2025, now fixed
+
+  • refuse to create/modify password-protected office documents
+  • default save format is Microsoft 365 (docx/xlsx/pptx) again
+  • default toolbar icons are clear again
+  • block office macro viruses outright blocked again
+  • block obscure office formats (e.g. wordstar) again
+  • detect if this happens again and abort build
+
+
+
+======================================================================
  Changes in SOEs March 2026 (since February 2026)
 ======================================================================
 • Inmate kernel bumped to 6.12.74 (was 6.12.57).
